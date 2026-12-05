@@ -1,0 +1,251 @@
+<Window x:Class="AudioPlayer.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AudioPlayer.Core"
+        Title="{Binding [Settings], Source={x:Static c:Loc.I}}" Width="900" Height="640" MinWidth="760" MinHeight="520"
+        Foreground="{StaticResource Fg}" WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,8"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="H" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="Row" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,8,0,2"/>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="b" Padding="14,9" Background="Transparent" CornerRadius="4" Margin="0,1">
+                            <ContentPresenter ContentSource="Header"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#1F5F8B"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" Padding="10,8">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{Binding [Cancel], Source={x:Static c:Loc.I}}" IsCancel="True" Width="110"/>
+                <Button Content="{Binding [Apply], Source={x:Static c:Loc.I}}" Width="110" Click="Apply_Click"/>
+                <Button Content="OK" IsDefault="True" Width="110" Click="Ok_Click" Background="#1F5F8B"/>
+            </StackPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" TabStripPlacement="Left" Background="{StaticResource Panel}" BorderThickness="0" Padding="20">
+            <!-- GERAL -->
+            <TabItem x:Name="TabGeneral" Header="{Binding [SecGeneral], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="{Binding [SecGeneral], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [Language], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="LangBox" Width="220" HorizontalAlignment="Left">
+                            <ComboBoxItem Tag="pt">Português</ComboBoxItem>
+                            <ComboBoxItem Tag="en">English</ComboBoxItem>
+                        </ComboBox>
+                        <CheckBox Content="{Binding [CheckUpdates], Source={x:Static c:Loc.I}}" IsChecked="{Binding CheckUpdates}" Margin="0,14,0,0"/>
+                        <CheckBox Content="{Binding [ShowTutorialStart], Source={x:Static c:Loc.I}}" IsChecked="{Binding ShowTutorialOnStart}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ÁUDIO -->
+            <TabItem x:Name="TabAudio" Header="{Binding [SecAudio], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="600" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="{Binding [SecAudio], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [Output], Source={x:Static c:Loc.I}}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="⟳" ToolTip="{Binding [Rescan], Source={x:Static c:Loc.I}}" Click="Rescan_Click"/>
+                            <ComboBox x:Name="OutputBox" SelectionChanged="OutputBox_SelectionChanged"/>
+                        </DockPanel>
+                        <Border x:Name="DanteInfo" Background="#2A1015" BorderBrush="{StaticResource Dante}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,8,0,0">
+                            <TextBlock x:Name="DanteText" TextWrapping="Wrap"/>
+                        </Border>
+                        <CheckBox Content="{Binding [PreferDante], Source={x:Static c:Loc.I}}" IsChecked="{Binding PreferDante}" Margin="0,8,0,0"/>
+
+                        <StackPanel x:Name="AsioPanel">
+                            <TextBlock Style="{StaticResource Row}" Text="{Binding [AsioChannels], Source={x:Static c:Loc.I}}"/>
+                            <ComboBox x:Name="ChannelBox" Width="320" HorizontalAlignment="Left"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="{Binding [AsioChannelsHint], Source={x:Static c:Loc.I}}"/>
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [SampleRate], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="RateBox" Width="160" HorizontalAlignment="Left">
+                            <ComboBoxItem Tag="44100">44.1 kHz</ComboBoxItem>
+                            <ComboBoxItem Tag="48000">48 kHz</ComboBoxItem>
+                            <ComboBoxItem Tag="96000">96 kHz</ComboBoxItem>
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [SampleRateHint], Source={x:Static c:Loc.I}}"/>
+
+                        <TextBlock Style="{StaticResource Row}">
+                            <Run Text="{Binding [Latency], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding Value, ElementName=LatSlider, Mode=OneWay}"/><Run Text=" ms"/>
+                        </TextBlock>
+                        <Slider x:Name="LatSlider" Minimum="20" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding LatencyMs}" Width="320" HorizontalAlignment="Left"/>
+
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [PreviewDevice], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="PreviewBox"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [PreviewHint], Source={x:Static c:Loc.I}}"/>
+
+                        <CheckBox Content="{Binding [Limiter], Source={x:Static c:Loc.I}}" IsChecked="{Binding Limiter}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- LOUDNESS -->
+            <TabItem x:Name="TabLoudness" Header="{Binding [SecLoudness], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="{Binding [SecLoudness], Source={x:Static c:Loc.I}}"/>
+                        <CheckBox Content="{Binding [NormalizeLong], Source={x:Static c:Loc.I}}" IsChecked="{Binding Normalize}"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [NormalizeHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [TargetLufs], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="LufsBox" Width="320" HorizontalAlignment="Left" IsEditable="True"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [MaxPeak], Source={x:Static c:Loc.I}}"/>
+                        <TextBox Text="{Binding MaxPeakDb}" Width="100" HorizontalAlignment="Left"/>
+                        <CheckBox Content="{Binding [AutoAnalyze], Source={x:Static c:Loc.I}}" IsChecked="{Binding AutoAnalyze}" Margin="0,14,0,0"/>
+                        <CheckBox Content="{Binding [AutoTrimSilence], Source={x:Static c:Loc.I}}" IsChecked="{Binding AutoTrimSilence}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- AUTOMIX -->
+            <TabItem x:Name="TabMix" Header="{Binding [SecAutoMix], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="{Binding [SecAutoMix], Source={x:Static c:Loc.I}}"/>
+                        <CheckBox Content="{Binding [AutoMixLong], Source={x:Static c:Loc.I}}" IsChecked="{Binding AutoMix}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [MixMode], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="MixModeBox" Width="360" HorizontalAlignment="Left"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [MixModeHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}">
+                            <Run Text="{Binding [Crossfade], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding Value, ElementName=XfSlider, Mode=OneWay, StringFormat={}{0:0.0}}"/><Run Text=" s"/>
+                        </TextBlock>
+                        <Slider x:Name="XfSlider" Minimum="0.5" Maximum="20" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding CrossfadeSeconds}" Width="320" HorizontalAlignment="Left"/>
+                        <CheckBox Content="{Binding [SmartMix], Source={x:Static c:Loc.I}}" IsChecked="{Binding SmartMixPoints}" Margin="0,10,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [SmartMixHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [EndAction], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="EndBox" Width="320" HorizontalAlignment="Left"/>
+                        <TextBlock Style="{StaticResource Row}">
+                            <Run Text="{Binding [FadeOutTime], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding Value, ElementName=FoSlider, Mode=OneWay, StringFormat={}{0:0.0}}"/><Run Text=" s"/>
+                        </TextBlock>
+                        <Slider x:Name="FoSlider" Minimum="0.5" Maximum="15" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding FadeOutSeconds}" Width="320" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- DOWNLOADS -->
+            <TabItem x:Name="TabDownloads" Header="{Binding [SecDownloads], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="600" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="{Binding [SecDownloads], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [DownloadFolder], Source={x:Static c:Loc.I}}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="📁" Click="ChooseFolder_Click"/>
+                            <TextBox Text="{Binding DownloadFolder}"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [DownloadFormat], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="FormatBox" Width="260" HorizontalAlignment="Left">
+                            <ComboBoxItem Tag="mp3">MP3 (320 kbps / VBR 0)</ComboBoxItem>
+                            <ComboBoxItem Tag="m4a">M4A (AAC)</ComboBoxItem>
+                            <ComboBoxItem Tag="wav">WAV</ComboBoxItem>
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [DownloadHint], Source={x:Static c:Loc.I}}"/>
+                        <Button Content="{Binding [UpdateYtDlp], Source={x:Static c:Loc.I}}" HorizontalAlignment="Left" Click="UpdateYtDlp_Click"/>
+                        <TextBlock x:Name="YtStatus" Style="{StaticResource Hint}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- COMPANION -->
+            <TabItem x:Name="TabCompanion" Header="Companion">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H}" Text="Bitfocus Companion / OSC / HTTP"/>
+                        <CheckBox Content="{Binding [CompanionEnable], Source={x:Static c:Loc.I}}" IsChecked="{Binding CompanionEnabled}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="OSC (UDP)" Width="90" VerticalAlignment="Center"/>
+                            <TextBox Text="{Binding OscPort}" Width="80"/>
+                            <TextBlock Text="HTTP (TCP)" Width="90" Margin="24,0,0,0" VerticalAlignment="Center"/>
+                            <TextBox Text="{Binding HttpPort}" Width="80"/>
+                        </StackPanel>
+                        <TextBlock x:Name="IpText" Style="{StaticResource Hint}" Margin="0,10,0,4"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [CompanionHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBox x:Name="CompanionDoc" IsReadOnly="True" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                                 Height="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ATALHOS -->
+            <TabItem x:Name="TabShortcuts" Header="{Binding [Shortcuts], Source={x:Static c:Loc.I}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource H}" Text="{Binding [Shortcuts], Source={x:Static c:Loc.I}}"/>
+                    <ItemsControl x:Name="ShortcutList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,3">
+                                    <Border Background="{StaticResource Panel2}" CornerRadius="3" Padding="8,2" Width="150" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Item1}" FontFamily="Consolas"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Item2}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                        <ItemsControl.Template>
+                            <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                        </ItemsControl.Template>
+                    </ItemsControl>
+                </DockPanel>
+            </TabItem>
+
+            <!-- TUTORIAL -->
+            <TabItem x:Name="TabTutorial" Header="{Binding [Tutorial], Source={x:Static c:Loc.I}}">
+                <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                    <TextBlock Style="{StaticResource H}" Text="{Binding [Tutorial], Source={x:Static c:Loc.I}}"/>
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding [TutorialHint], Source={x:Static c:Loc.I}}"/>
+                    <Button Content="{Binding [OpenTutorial], Source={x:Static c:Loc.I}}" HorizontalAlignment="Left" Click="OpenTutorial_Click"/>
+                </StackPanel>
+            </TabItem>
+
+            <!-- SOBRE -->
+            <TabItem x:Name="TabAbout" Header="{Binding [About], Source={x:Static c:Loc.I}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Image Source="/Assets/audioplayer.png" Width="72" Height="72" Margin="0,0,16,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="AUDIOPLAYER" FontSize="28" FontWeight="Bold"/>
+                                <TextBlock x:Name="VersionText" Foreground="{StaticResource Dim}"/>
+                                <TextBlock Text="{Binding [AboutTagline], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock FontSize="15"><Run Text="{Binding [CreatedBy], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=" "/><Run Text="Daniel Nunes" FontWeight="Bold"/></TextBlock>
+                        <TextBlock Margin="0,6,0,0">
+                            <Hyperlink NavigateUri="https://github.com/NunesDanielPT" RequestNavigate="Link_Navigate" Foreground="{StaticResource Accent}">github.com/NunesDanielPT</Hyperlink>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" Text="{Binding [PartOfShowKit], Source={x:Static c:Loc.I}}"/>
+                        <Button Content="{Binding [CheckUpdatesNow], Source={x:Static c:Loc.I}}" HorizontalAlignment="Left" Click="CheckUpdates_Click" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="UpdateText" Style="{StaticResource Hint}"/>
+                        <TextBlock Text="{Binding [ThirdParty], Source={x:Static c:Loc.I}}" Margin="0,16,0,4" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="NAudio (MIT) · TagLib# (LGPL) · yt-dlp (Unlicense) · FFmpeg (GPL) · Dante® é marca registada da Audinate."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -1,0 +1,30 @@
+<Window x:Class="AudioPlayer.Views.TutorialWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AudioPlayer.Core"
+        Title="{Binding [Tutorial], Source={x:Static c:Loc.I}}" Width="640" Height="460"
+        Foreground="{StaticResource Fg}" WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" ResizeMode="NoResize" ShowInTaskbar="False">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal">
+            <Image Source="/Assets/audioplayer.png" Width="40" Height="40" Margin="0,0,12,0"/>
+            <StackPanel>
+                <TextBlock x:Name="StepTitle" FontSize="22" FontWeight="Bold"/>
+                <TextBlock x:Name="StepCounter" Foreground="{StaticResource Dim}"/>
+            </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="StepText" Grid.Row="1" Margin="0,20,0,0" FontSize="15" TextWrapping="Wrap" LineHeight="24"/>
+        <DockPanel Grid.Row="2">
+            <CheckBox x:Name="DontShow" DockPanel.Dock="Left" VerticalAlignment="Center"
+                      Content="{Binding [TutorialDontShow], Source={x:Static c:Loc.I}}" IsChecked="True"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BackBtn" Content="◀" Width="60" Click="Back_Click"/>
+                <Button x:Name="NextBtn" Width="120" Click="Next_Click" Background="#1F5F8B"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

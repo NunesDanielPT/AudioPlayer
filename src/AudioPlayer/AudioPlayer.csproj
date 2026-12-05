@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>AudioPlayer</AssemblyName>
+    <RootNamespace>AudioPlayer</RootNamespace>
+    <Version>1.0.0</Version>
+    <Company>Daniel Nunes</Company>
+    <Product>AUDIOPLAYER</Product>
+    <ApplicationIcon>Assets\audioplayer.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\audioplayer.png" />
+  </ItemGroup>
+</Project>
