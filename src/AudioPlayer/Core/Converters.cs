@@ -66,7 +66,7 @@ public sealed class NotNullVisConverter : IValueConverter
 public sealed class DbTextConverter : IValueConverter
 {
     public object Convert(object? v, Type t, object? p, CultureInfo c) =>
-        v is double d ? (d <= -60 ? "-∞" : d.ToString("0.0", c)) : "";
+        v is double d ? (d <= -60 ? "-∞" : d.ToString("0.0", CultureInfo.InvariantCulture)) : "";
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
 }
 

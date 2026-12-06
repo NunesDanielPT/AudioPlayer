@@ -202,7 +202,7 @@
             <!-- ================= OPERAÇÃO ================= -->
             <DockPanel Margin="10" Visibility="{Binding IsOperateMode, Converter={StaticResource BoolVis}}">
                 <!-- VUs do master (de baixo para cima) -->
-                <Border DockPanel.Dock="Left" Background="{StaticResource Panel}" CornerRadius="6" Padding="8" Margin="0,0,8,0">
+                <Border DockPanel.Dock="Left" Background="{StaticResource Panel}" CornerRadius="6" Padding="8" Margin="0,0,8,0" Width="96">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="MASTER" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
                         <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,4,0,0">
@@ -254,7 +254,7 @@
                                               Position="{Binding TimelinePosition}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="20,0,4,0" VerticalAlignment="Center" MinWidth="250">
-                            <TextBlock Text="{Binding Countdown}" FontFamily="Consolas" FontSize="54" FontWeight="Bold" HorizontalAlignment="Right">
+                            <TextBlock Text="{Binding Countdown}" FontFamily="Consolas" FontSize="54" FontWeight="Bold" HorizontalAlignment="Right" MinWidth="250" TextAlignment="Right">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{StaticResource Fg}"/>

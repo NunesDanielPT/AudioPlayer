@@ -83,7 +83,7 @@
                         <Run Text="{Binding Artist, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Genre, Mode=OneWay}"/>
                     </TextBlock>
                     <StackPanel Grid.Column="2" Grid.RowSpan="2" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding RemainingText}" FontSize="26" FontFamily="Consolas" FontWeight="Bold" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding RemainingText}" FontSize="26" FontFamily="Consolas" FontWeight="Bold" HorizontalAlignment="Right" MinWidth="150" TextAlignment="Right">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{StaticResource Fg}"/>
@@ -106,11 +106,11 @@
                                     </Style>
                                 </Ellipse.Style>
                             </Ellipse>
-                            <TextBlock FontFamily="Consolas" FontWeight="Bold" Foreground="{StaticResource Accent}" VerticalAlignment="Center">
+                            <TextBlock FontFamily="Consolas" FontWeight="Bold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" MinWidth="72" TextAlignment="Right">
                                 <Run Text="{Binding BpmText, Mode=OneWay}"/><Run Text=" BPM" FontWeight="Normal"/>
                             </TextBlock>
                             <TextBlock Text="{Binding BeatNumber}" FontFamily="Consolas" Foreground="{StaticResource Dim}" Margin="6,0,10,0" VerticalAlignment="Center" Width="10"/>
-                            <TextBlock Text="{Binding PositionText}" FontFamily="Consolas" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding PositionText}" FontFamily="Consolas" Foreground="{StaticResource Dim}" VerticalAlignment="Center" MinWidth="60" TextAlignment="Right"/>
                         </StackPanel>
                     </StackPanel>
                     <ProgressBar Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="6" Margin="0,8,0,0"
@@ -223,10 +223,11 @@
             <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4">
                 <ctl:LevelMeter Width="12" Db="{Binding MeterL}" Margin="1,0"/>
                 <ctl:LevelMeter Width="12" Db="{Binding MeterR}" Margin="1,0"/>
-                <StackPanel VerticalAlignment="Bottom" Margin="4,0,0,0">
-                    <TextBlock Text="L/R" Foreground="{StaticResource Dim}" FontSize="10"/>
-                    <TextBlock Text="{Binding MeterL, Converter={StaticResource DbText}}" FontFamily="Consolas" FontSize="10"/>
-                    <TextBlock Text="{Binding MeterR, Converter={StaticResource DbText}}" FontFamily="Consolas" FontSize="10"/>
+                <!-- largura fixa: os números a mudar não podem empurrar os VUs -->
+                <StackPanel VerticalAlignment="Bottom" Margin="4,0,0,0" Width="38">
+                    <TextBlock Text="L/R" Foreground="{StaticResource Dim}" FontSize="10" TextAlignment="Right"/>
+                    <TextBlock Text="{Binding MeterL, Converter={StaticResource DbText}}" FontFamily="Consolas" FontSize="10" TextAlignment="Right"/>
+                    <TextBlock Text="{Binding MeterR, Converter={StaticResource DbText}}" FontFamily="Consolas" FontSize="10" TextAlignment="Right"/>
                 </StackPanel>
             </StackPanel>
         </Grid>
