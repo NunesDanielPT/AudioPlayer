@@ -5,10 +5,21 @@ using AudioPlayer.Core;
 
 namespace AudioPlayer.Models;
 
+/// <summary>Como uma stack toca.</summary>
+public enum PlayMode { PlayToEnd, LoopSequential, LoopShuffle, SingleTrack }
+
+/// <summary>Uma stack (playlist) com o seu modo de reprodução.</summary>
 public sealed class Playlist : ObservableObject
 {
     private string _name = "Playlist";
+    private PlayMode _mode = PlayMode.PlayToEnd;
     public string Name { get => _name; set => Set(ref _name, value); }
+    public PlayMode Mode { get => _mode; set { if (Set(ref _mode, value)) OnPropertyChanged(nameof(ModeIcon)); } }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ModeIcon => Mode switch
+    {
+        PlayMode.LoopSequential => "🔁", PlayMode.LoopShuffle => "🔀", PlayMode.SingleTrack => "①", _ => "⏭",
+    };
     public ObservableCollection<Track> Tracks { get; set; } = new();
 }
 
@@ -24,6 +35,7 @@ public sealed class ProjectFile
     public bool? AutoMix { get; set; }
     public AutoMixMode? MixMode { get; set; }
     public double? CrossfadeSeconds { get; set; }
+    public JamBank? Jam { get; set; }
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

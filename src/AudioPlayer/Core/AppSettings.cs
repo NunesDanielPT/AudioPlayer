@@ -39,7 +39,8 @@ public sealed class AppSettings
     public bool AutoMix { get; set; } = false;
     public AutoMixMode MixMode { get; set; } = AutoMixMode.SameGenre;
     public double CrossfadeSeconds { get; set; } = 8.0;
-    public bool SmartMixPoints { get; set; } = true;   // usa os pontos de saída/entrada da análise
+    public bool SmartMixPoints { get; set; } = true;
+    public bool AlignBeats { get; set; } = true;       // crossfade em compassos inteiros, a começar numa batida   // usa os pontos de saída/entrada da análise
     public bool AutoTrimSilence { get; set; } = true;  // aplica trim aos silêncios ao analisar
     public EndAction EndAction { get; set; } = EndAction.Stop; // sem automix
     public double FadeOutSeconds { get; set; } = 3.0;

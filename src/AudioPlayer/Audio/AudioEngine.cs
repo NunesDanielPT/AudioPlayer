@@ -55,6 +55,7 @@ public sealed class AudioEngine : IDisposable
 {
     private IWavePlayer? _out;
     private MixingSampleProvider? _mixer;
+    private MixingSampleProvider? _jam;
 
     public DeckProvider DeckA { get; private set; } = null!;
     public DeckProvider DeckB { get; private set; } = null!;
@@ -185,6 +186,9 @@ public sealed class AudioEngine : IDisposable
         _mixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(rate, 2)) { ReadFully = true };
         _mixer.AddMixerInput(DeckA);
         _mixer.AddMixerInput(DeckB);
+        // modo JAM: um sub-misturador sempre presente onde entram e saem as vozes dos botões
+        _jam = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(rate, 2)) { ReadFully = true };
+        _mixer.AddMixerInput(_jam);
         Master = new MasterProvider(_mixer) { Volume = (float)s.MasterVolume, Limiter = s.Limiter };
     }
 
@@ -211,6 +215,14 @@ public sealed class AudioEngine : IDisposable
                     return (new WasapiOut(mm, AudioClientShareMode.Shared, true, Math.Max(30, s.LatencyMs)), mm.ID);
                 }
         }
+    }
+
+    /// <summary>Dispara uma voz JAM (pode lançar se o ficheiro não abrir).</summary>
+    public PadVoice PlayPad(Models.JamPad pad)
+    {
+        var v = new PadVoice(pad, SampleRate);
+        _jam?.AddMixerInput(v);
+        return v;
     }
 
     public void ApplyMaster(AppSettings s)

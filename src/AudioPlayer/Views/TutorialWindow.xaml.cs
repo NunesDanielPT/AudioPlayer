@@ -6,7 +6,7 @@ namespace AudioPlayer.Views;
 public partial class TutorialWindow : Window
 {
     private int _step;
-    private const int Steps = 9;
+    private const int Steps = 10;
 
     public TutorialWindow()
     {

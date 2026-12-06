@@ -13,6 +13,17 @@
         <c:StateBrushConverter x:Key="StateBrush"/>
         <c:NotNullVisConverter x:Key="NotNullVis"/>
         <c:DbTextConverter x:Key="DbText"/>
+        <c:NotNullBoolConverter x:Key="NotNullBool"/>
+        <Style x:Key="DL" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+            <Setter Property="Margin" Value="0,3,8,3"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="DV" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
 
         <DataTemplate x:Key="DeckTemplate">
             <Border Background="{StaticResource Panel}" CornerRadius="6" Padding="10" Margin="4" BorderThickness="2">
@@ -53,7 +64,7 @@
                     </Border>
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Grid.Column="1" Grid.Row="1" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
-                        <Run Text="{Binding Artist, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Genre, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Bpm, Mode=OneWay, Converter={StaticResource Num}, ConverterParameter=0}"/><Run Text=" BPM"/>
+                        <Run Text="{Binding Artist, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Genre, Mode=OneWay}"/>
                     </TextBlock>
                     <StackPanel Grid.Column="2" Grid.RowSpan="2" HorizontalAlignment="Right">
                         <TextBlock Text="{Binding RemainingText}" FontSize="26" FontFamily="Consolas" FontWeight="Bold" HorizontalAlignment="Right">
@@ -68,7 +79,23 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding PositionText}" FontFamily="Consolas" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Ellipse Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#2A2E37"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding BeatOn}" Value="True"><Setter Property="Fill" Value="{StaticResource Ok}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock FontFamily="Consolas" FontWeight="Bold" Foreground="{StaticResource Accent}" VerticalAlignment="Center">
+                                <Run Text="{Binding BpmText, Mode=OneWay}"/><Run Text=" BPM" FontWeight="Normal"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding BeatNumber}" FontFamily="Consolas" Foreground="{StaticResource Dim}" Margin="6,0,10,0" VerticalAlignment="Center" Width="10"/>
+                            <TextBlock Text="{Binding PositionText}" FontFamily="Consolas" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
                     <ProgressBar Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="6" Margin="0,8,0,0"
                                  Maximum="{Binding Length}" Value="{Binding Position, Mode=OneWay}"
@@ -127,6 +154,9 @@
                     <TextBlock Text="DANTE" FontWeight="Bold" Foreground="White"/>
                 </Border>
                 <TextBlock Text="{Binding OutputName}" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,10,0" MaxWidth="320" TextTrimming="CharacterEllipsis"/>
+                <Button Click="Jam_Click" ToolTip="Ctrl+J" Background="#5B2A86">
+                    <TextBlock FontWeight="Bold"><Run Text="🎛 "/><Run Text="{Binding [JamMode], Source={x:Static c:Loc.I}, Mode=OneWay}"/></TextBlock>
+                </Button>
                 <ToggleButton IsChecked="{Binding AutoMix}" ToolTip="A">
                     <TextBlock><Run Text="⇄ "/><Run Text="{Binding [AutoMix], Source={x:Static c:Loc.I}, Mode=OneWay}"/></TextBlock>
                 </ToggleButton>
@@ -229,14 +259,123 @@
                 <ColumnDefinition Width="220"/>
                 <ColumnDefinition Width="6"/>
                 <ColumnDefinition/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition Width="300"/>
             </Grid.ColumnDefinitions>
+
+            <!-- DETALHES DA FAIXA -->
+            <Border Grid.Column="4" Background="{StaticResource Panel}" CornerRadius="6" Padding="10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding [Details], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,0,0,6"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding [DetailsEmpty], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
+                               Visibility="{Binding SelectedTrack, Converter={StaticResource NotNullVis}, ConverterParameter=invert}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedTrack, Converter={StaticResource NotNullVis}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource DL}" Text="{Binding [ColTitle], Source={x:Static c:Loc.I}}"/>
+                            <TextBox Text="{Binding SelectedTrack.Title, UpdateSourceTrigger=LostFocus}" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource DL}" Text="{Binding [ColArtist], Source={x:Static c:Loc.I}}"/>
+                            <TextBox Text="{Binding SelectedTrack.Artist, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock Style="{StaticResource DL}" Text="{Binding [ColGenre], Source={x:Static c:Loc.I}}"/>
+                            <TextBox Text="{Binding SelectedTrack.Genre, UpdateSourceTrigger=LostFocus}"/>
+
+                            <!-- BPM -->
+                            <Border Background="#101216" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="🔒" ToolTip="{Binding [BpmLockedTip], Source={x:Static c:Loc.I}}" VerticalAlignment="Center"
+                                                   Visibility="{Binding SelectedTrack.BpmLocked, Converter={StaticResource BoolVis}}"/>
+                                        <TextBlock FontSize="30" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource Accent}">
+                                            <Run Text="{Binding SelectedTrack.BpmText, Mode=OneWay}"/><Run Text=" BPM" FontSize="14" FontWeight="Normal"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <UniformGrid Columns="4" Margin="0,6,0,0">
+                                        <Button Content="TAP" Command="{Binding TapCmd}" ToolTip="T" FontWeight="Bold" Background="#1F5F8B"/>
+                                        <Button Content="½" Command="{Binding HalveBpmCmd}" ToolTip="{Binding [BpmHalf], Source={x:Static c:Loc.I}}"/>
+                                        <Button Content="×2" Command="{Binding DoubleBpmCmd}" ToolTip="{Binding [BpmDouble], Source={x:Static c:Loc.I}}"/>
+                                        <Button Content="🔓" Command="{Binding UnlockBpmCmd}" ToolTip="{Binding [BpmUnlock], Source={x:Static c:Loc.I}}"/>
+                                    </UniformGrid>
+                                    <DockPanel Margin="0,4,0,0">
+                                        <TextBlock Style="{StaticResource DL}" Text="{Binding [BpmManual], Source={x:Static c:Loc.I}}"/>
+                                        <TextBox x:Name="BpmBox" Width="70" HorizontalAlignment="Left"
+                                                 Text="{Binding SelectedTrack.Bpm, StringFormat=0.#, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" GotFocus="BpmBox_GotFocus" LostFocus="BpmBox_LostFocus"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Análise -->
+                            <TextBlock Text="{Binding [Analysis], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Accent}" Margin="0,12,0,2"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource DL}" Text="LUFS"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Column="1" Text="{Binding SelectedTrack.LufsText}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="1" Text="Peak / RMS"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="1" Grid.Column="1">
+                                    <Run Text="{Binding SelectedTrack.PeakDb, Mode=OneWay, Converter={StaticResource Num}}"/><Run Text=" / "/><Run Text="{Binding SelectedTrack.RmsDb, Mode=OneWay, Converter={StaticResource Num}}"/><Run Text=" dBFS"/>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="2" Text="{Binding [FirstBeat], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="2" Grid.Column="1" Text="{Binding SelectedTrack.BeatOffset, Converter={StaticResource Num}, ConverterParameter=0.00}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="3" Text="{Binding [MixInOut], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="3" Grid.Column="1">
+                                    <Run Text="{Binding SelectedTrack.MixIn, Mode=OneWay, Converter={StaticResource Sec}}"/><Run Text=" → "/><Run Text="{Binding SelectedTrack.MixOut, Mode=OneWay, Converter={StaticResource Sec}}"/>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="4" Text="{Binding [ColDuration], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="4" Grid.Column="1">
+                                    <Run Text="{Binding SelectedTrack.PlayLength, Mode=OneWay, Converter={StaticResource Sec}}"/><Run Text="  ("/><Run Text="{Binding SelectedTrack.Duration, Mode=OneWay, Converter={StaticResource Sec}}"/><Run Text=")"/>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="5" Text="Trim"/>
+                                <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                                    <TextBox Width="62" Text="{Binding SelectedTrack.TrimIn, StringFormat=0.00, UpdateSourceTrigger=LostFocus}" ToolTip="In (s)"/>
+                                    <TextBlock Text=" → " VerticalAlignment="Center"/>
+                                    <TextBox Width="62" Text="{Binding SelectedTrack.TrimOut, StringFormat=0.00, UpdateSourceTrigger=LostFocus}" ToolTip="Out (s), 0 = fim"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Ficheiro -->
+                            <TextBlock Text="{Binding [FileSection], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Accent}" Margin="0,12,0,2"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource DL}" Text="{Binding [Format], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Column="1" Text="{Binding Info.Format}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="1" Text="{Binding [SampleRate], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="1" Grid.Column="1" Text="{Binding Info.SampleRate}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="2" Text="Bitrate"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="2" Grid.Column="1" Text="{Binding Info.Bitrate}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="3" Text="{Binding [ChannelsLbl], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="3" Grid.Column="1" Text="{Binding Info.Channels}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="4" Text="{Binding [SizeLbl], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="4" Grid.Column="1" Text="{Binding Info.Size}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="5" Text="{Binding [AlbumYear], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="5" Grid.Column="1"><Run Text="{Binding Info.Album, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Info.Year, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="6" Text="{Binding [ModifiedLbl], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="6" Grid.Column="1" Text="{Binding Info.Modified}"/>
+                                <TextBlock Style="{StaticResource DL}" Grid.Row="7" Text="{Binding [FileLbl], Source={x:Static c:Loc.I}}"/>
+                                <TextBlock Style="{StaticResource DV}" Grid.Row="7" Grid.Column="1" Foreground="{StaticResource Dim}">
+                                    <Run Text="{Binding Info.FileName, Mode=OneWay}"/><LineBreak/><Run Text="{Binding Info.Folder, Mode=OneWay}"/>
+                                </TextBlock>
+                            </Grid>
+                            <UniformGrid Columns="2" Margin="0,10,0,0">
+                                <Button Content="{Binding [WriteTagsBtn], Source={x:Static c:Loc.I}}" Command="{Binding WriteTagsCmd}"/>
+                                <Button Content="{Binding [Reanalyze], Source={x:Static c:Loc.I}}" Command="{Binding ReanalyzeOneCmd}"/>
+                            </UniformGrid>
+                            <Button Content="{Binding [ShowInFolder], Source={x:Static c:Loc.I}}" Click="ShowInFolder_Click"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
 
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding [Playlists], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="2,0,0,4"/>
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                    <Button Content="＋" Command="{Binding NewPlaylistCmd}" ToolTip="{Binding [NewPlaylist], Source={x:Static c:Loc.I}}"/>
-                    <Button Content="✎" Click="RenamePlaylist_Click" ToolTip="F2"/>
-                    <Button Content="🗑" Command="{Binding DeletePlaylistCmd}"/>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBlock Text="{Binding [StackMode], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="2,6,0,2"/>
+                    <ComboBox ItemsSource="{Binding StackModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Mode"
+                              SelectedValue="{Binding SelectedPlaylist.Mode}" IsEnabled="{Binding SelectedPlaylist, Converter={StaticResource NotNullBool}}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="＋" Command="{Binding NewPlaylistCmd}" ToolTip="{Binding [NewPlaylist], Source={x:Static c:Loc.I}}"/>
+                        <Button Content="✎" Click="RenamePlaylist_Click" ToolTip="F2"/>
+                        <Button Content="🗑" Command="{Binding DeletePlaylistCmd}"/>
+                    </StackPanel>
                 </StackPanel>
                 <ListBox x:Name="PlaylistList" ItemsSource="{Binding Playlists}" SelectedItem="{Binding SelectedPlaylist}"
                          MouseDoubleClick="RenamePlaylist_Click" AllowDrop="True" Drop="PlaylistList_Drop">
@@ -244,7 +383,8 @@
                         <DataTemplate>
                             <DockPanel Margin="2,4">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Tracks.Count}" Foreground="{StaticResource Dim}"/>
-                                <TextBlock Text="{Binding Name}"/>
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding ModeIcon}" Width="22" ToolTip="{Binding Mode}"/>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -326,7 +466,7 @@
                         <DataGridTextColumn Header="{Binding [ColDuration], Source={x:Static c:Loc.I}}" Width="70" IsReadOnly="True" Binding="{Binding PlayLength, Mode=OneWay, Converter={StaticResource Sec}}"/>
                         <DataGridTextColumn Header="LUFS" Width="60" IsReadOnly="True" Binding="{Binding LufsText, Mode=OneWay}"/>
                         <DataGridTextColumn Header="Peak" Width="60" IsReadOnly="True" Binding="{Binding PeakDb, Mode=OneWay, Converter={StaticResource Num}}"/>
-                        <DataGridTextColumn Header="BPM" Width="56" IsReadOnly="True" Binding="{Binding Bpm, Mode=OneWay, Converter={StaticResource Num}, ConverterParameter=0}"/>
+                        <DataGridTextColumn Header="BPM" Width="56" IsReadOnly="True" Binding="{Binding BpmText, Mode=OneWay}"/>
                         <DataGridTextColumn Header="{Binding [ColGain], Source={x:Static c:Loc.I}}" Width="64" Binding="{Binding UserGainDb, StringFormat={}{0:+0.0;-0.0;0.0}}"/>
                         <DataGridTemplateColumn Header="" Width="30" IsReadOnly="True">
                             <DataGridTemplateColumn.CellTemplate>

@@ -1,0 +1,247 @@
+<Window x:Class="AudioPlayer.Views.JamWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AudioPlayer.Core"
+        xmlns:ctl="clr-namespace:AudioPlayer.Controls"
+        Title="AUDIOPLAYER — JAM" Width="1300" Height="860" MinWidth="980" MinHeight="620"
+        Foreground="{StaticResource Fg}" Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner"
+        Icon="/Assets/audioplayer.png">
+    <Window.Resources>
+        <c:SecondsConverter x:Key="Sec"/>
+        <c:NumberConverter x:Key="Num"/>
+        <c:ColorBrushConverter x:Key="ColorBrush"/>
+        <c:NotNullVisConverter x:Key="NotNullVis"/>
+        <c:NotNullBoolConverter x:Key="NotNullBool"/>
+
+        <!-- Um botão (pad) — usado na edição (pequeno) e na operação (grande) -->
+        <DataTemplate x:Key="PadTemplate">
+            <Border x:Name="PadBorder" CornerRadius="8" Margin="5" Padding="10,8" BorderThickness="3" Cursor="Hand"
+                    Background="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.28}"
+                    BorderBrush="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.55}"
+                    PreviewMouseLeftButtonDown="Pad_MouseDown" PreviewMouseLeftButtonUp="Pad_MouseUp" MouseLeave="Pad_MouseLeave"
+                    Tag="{Binding}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Background="#66000000" CornerRadius="3" Padding="6,0">
+                            <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock FontFamily="Consolas" Foreground="#CCFFFFFF">
+                            <Run Text="{Binding Number, Mode=OneWay, StringFormat={}#{0}}"/>
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding Label}" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4"/>
+                    <StackPanel Grid.Row="2">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" FontSize="11" Text="{Binding Length, Converter={StaticResource Sec}}"/>
+                            <TextBlock FontSize="11" Foreground="#CCFFFFFF" Text="{Binding Mode}"/>
+                        </DockPanel>
+                        <ProgressBar Height="5" Margin="0,4,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Background="#40000000" BorderThickness="0"
+                                     Foreground="White"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter TargetName="PadBorder" Property="Background" Value="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.95}"/>
+                    <Setter TargetName="PadBorder" Property="BorderBrush" Value="White"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAssigned}" Value="False">
+                    <Setter TargetName="PadBorder" Property="Opacity" Value="0.35"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- barra superior -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" Padding="10,6">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <TextBlock Text="🎛 JAM" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <ToggleButton IsChecked="{Binding IsEditMode, Mode=OneWay}" Command="{Binding EditModeCmd}" MinWidth="110"
+                                  Content="{Binding [JamEdit], Source={x:Static c:Loc.I}}" ToolTip="Tab"/>
+                    <ToggleButton IsChecked="{Binding IsOperateMode, Mode=OneWay}" Command="{Binding OperateModeCmd}" MinWidth="110"
+                                  Content="{Binding [JamOperate], Source={x:Static c:Loc.I}}" ToolTip="Tab"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <CheckBox IsChecked="{Binding Exclusive}" Content="{Binding [JamExclusive], Source={x:Static c:Loc.I}}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Button Command="{Binding StopAllCmd}" Background="#7A1F1F" ToolTip="Esc / Espaço">
+                        <TextBlock FontWeight="Bold"><Run Text="⏹ "/><Run Text="{Binding [JamStopAll], Source={x:Static c:Loc.I}, Mode=OneWay}"/></TextBlock>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="{Binding [JamHint], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <!-- ================= EDIÇÃO ================= -->
+            <Grid Margin="10" Visibility="{Binding IsEditMode, Converter={StaticResource BoolVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+
+                <!-- biblioteca -->
+                <Border Background="{StaticResource Panel}" CornerRadius="6" Padding="8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding [JamLibrary], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,0,0,4"/>
+                        <TextBox DockPanel.Dock="Top" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                 ToolTip="{Binding [JamSearch], Source={x:Static c:Loc.I}}"/>
+                        <ListBox x:Name="LibList" ItemsSource="{Binding Library}" SelectedItem="{Binding EditorTrack}" PreviewMouseLeftButtonDown="Lib_MouseDown" PreviewMouseMove="Lib_MouseMove">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="2,3">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding BpmText}" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="6,0,0,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Artist, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Duration, Mode=OneWay, Converter={StaticResource Sec}}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <DockPanel Grid.Column="2">
+                    <!-- editor do excerto -->
+                    <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" CornerRadius="6" Padding="10">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{StaticResource Dim}" VerticalAlignment="Center">
+                                    <Run Text="{Binding EditorTrack.BpmText, Mode=OneWay}"/><Run Text=" BPM"/>
+                                </TextBlock>
+                                <TextBlock FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding [JamExcerpt], Source={x:Static c:Loc.I}, Mode=OneWay}" Foreground="{StaticResource Dim}"/><Run Text="  "/><Run Text="{Binding EditorTrack.Title, Mode=OneWay}"/>
+                                </TextBlock>
+                            </DockPanel>
+                            <ctl:WaveformView x:Name="EditWave" Height="140" Margin="0,8"
+                                              Peaks="{Binding EditorPeaks}" Duration="{Binding EditorDuration}"
+                                              TrimIn="{Binding RegionIn}" TrimOut="{Binding RegionOut}" Position="{Binding EditorPosition}"/>
+                            <DockPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="In" Foreground="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBox Width="70" Text="{Binding RegionIn, StringFormat=0.00, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="Out" Foreground="{StaticResource Live}" VerticalAlignment="Center" Margin="10,0,4,0"/>
+                                    <TextBox Width="70" Text="{Binding RegionOut, StringFormat=0.00, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock VerticalAlignment="Center" Margin="10,0" Foreground="{StaticResource Dim}">
+                                        <Run Text="="/><Run Text="{Binding RegionLength, Mode=OneWay, StringFormat={}{0:0.00} s}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <ToggleButton IsChecked="{Binding IsPreviewing, Mode=OneWay}" Command="{Binding PreviewCmd}" ToolTip="P">
+                                        <TextBlock><Run Text="▶ "/><Run Text="{Binding [Preview], Source={x:Static c:Loc.I}, Mode=OneWay}"/></TextBlock>
+                                    </ToggleButton>
+                                    <Button Command="{Binding SnapToBeatsCmd}" Content="{Binding [JamSnap], Source={x:Static c:Loc.I}}"/>
+                                    <Button Command="{Binding RegionFromTrackTrimCmd}" Content="{Binding [JamUseTrim], Source={x:Static c:Loc.I}}"/>
+                                    <Button Command="{Binding AssignCmd}" Background="#1F5F8B" FontWeight="Bold">
+                                        <TextBlock><Run Text="{Binding [JamAssign], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=" #"/><Run Text="{Binding SelectedPad.Number, Mode=OneWay}"/></TextBlock>
+                                    </Button>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- definições do botão -->
+                    <Border DockPanel.Dock="Right" Width="270" Background="{StaticResource Panel}" CornerRadius="6" Padding="10" Margin="10,10,0,0"
+                            IsEnabled="{Binding HasPad}">
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" FontSize="15">
+                                <Run Text="{Binding [JamPad], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=" #"/><Run Text="{Binding SelectedPad.Number, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding [Name], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,8,0,2"/>
+                            <TextBox Text="{Binding SelectedPad.Name, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="{Binding [JamPadMode], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,8,0,2"/>
+                            <ComboBox ItemsSource="{Binding ModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Mode" SelectedValue="{Binding SelectedPad.Mode}"/>
+                            <TextBlock Text="{Binding [JamPadModeHint], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"/>
+                            <TextBlock Foreground="{StaticResource Dim}" Margin="0,8,0,2">
+                                <Run Text="{Binding [Gain], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedPad.GainDb, Mode=OneWay, StringFormat={}{0:+0.0;-0.0;0.0} dB}"/>
+                            </TextBlock>
+                            <Slider Minimum="-24" Maximum="12" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding SelectedPad.GainDb}"/>
+                            <TextBlock Foreground="{StaticResource Dim}" Margin="0,6,0,2">
+                                <Run Text="Fade in: "/><Run Text="{Binding SelectedPad.FadeIn, Mode=OneWay, StringFormat={}{0:0.00} s}"/>
+                            </TextBlock>
+                            <Slider Minimum="0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SelectedPad.FadeIn}"/>
+                            <TextBlock Foreground="{StaticResource Dim}" Margin="0,6,0,2">
+                                <Run Text="Fade out: "/><Run Text="{Binding SelectedPad.FadeOut, Mode=OneWay, StringFormat={}{0:0.00} s}"/>
+                            </TextBlock>
+                            <Slider Minimum="0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SelectedPad.FadeOut}"/>
+                            <TextBlock Text="{Binding [JamKey], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,8,0,2"/>
+                            <TextBox Text="{Binding SelectedPad.Key, UpdateSourceTrigger=PropertyChanged}" MaxLength="1" Width="50" HorizontalAlignment="Left" CharacterCasing="Upper"/>
+                            <TextBlock Text="{Binding [JamColor], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="0,8,0,2"/>
+                            <ItemsControl ItemsSource="{Binding Palette}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Width="26" Height="26" Padding="0" Margin="2" Background="{Binding Converter={StaticResource ColorBrush}}"
+                                                Command="{Binding DataContext.ColorCmd, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{Binding [JamClear], Source={x:Static c:Loc.I}}" Command="{Binding ClearPadCmd}" Margin="2,14,2,2"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- grelha de botões (clique = selecionar; arrastar uma faixa da biblioteca = atribuir) -->
+                    <ItemsControl ItemsSource="{Binding Pads}" ItemTemplate="{StaticResource PadTemplate}" Margin="0,10,0,0" AllowDrop="True" Drop="PadGrid_Drop">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </DockPanel>
+            </Grid>
+
+            <!-- ================= OPERAÇÃO ================= -->
+            <DockPanel Margin="10" Visibility="{Binding IsOperateMode, Converter={StaticResource BoolVis}}">
+                <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" CornerRadius="6" Padding="12" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{StaticResource Accent}">
+                                    <Run Text="{Binding TimelinePad.Bpm, Mode=OneWay, Converter={StaticResource Num}, ConverterParameter=0.#}"/><Run Text=" BPM"/>
+                                </TextBlock>
+                                <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding TimelinePad.Number, Mode=OneWay, StringFormat={}#{0}}" Foreground="{StaticResource Dim}"/><Run Text="  "/><Run Text="{Binding TimelinePad.Label, Mode=OneWay}"/>
+                                </TextBlock>
+                            </DockPanel>
+                            <ctl:WaveformView Height="150" Margin="0,8,0,0" IsHitTestVisible="False"
+                                              Peaks="{Binding TimelinePeaks}" Duration="{Binding TimelineDuration}"
+                                              TrimIn="{Binding TimelinePad.Start, Mode=OneWay, FallbackValue=0}" TrimOut="{Binding TimelinePad.End, Mode=OneWay, FallbackValue=0}"
+                                              Position="{Binding TimelinePosition}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="20,0,4,0" VerticalAlignment="Center" MinWidth="250">
+                            <TextBlock Text="{Binding Countdown}" FontFamily="Consolas" FontSize="54" FontWeight="Bold" HorizontalAlignment="Right">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EndingSoon}" Value="True"><Setter Property="Foreground" Value="{StaticResource Live}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Elapsed}" FontFamily="Consolas" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
+                            <TextBlock HorizontalAlignment="Right" Foreground="{StaticResource Dim}" Margin="0,4,0,0">
+                                <Run Text="{Binding [JamPlaying], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding PlayingCount, Mode=OneWay}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Pads}" ItemTemplate="{StaticResource PadTemplate}" TextElement.FontSize="16">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

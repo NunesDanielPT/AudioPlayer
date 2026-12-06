@@ -92,6 +92,8 @@ public partial class MainWindow : Window
             case Key.G when ctrl: SetGenre_Click(this, new RoutedEventArgs()); break;
             case Key.Delete: vm.RemoveTracksCmd.Execute(null); break;
             case Key.F1: Tutorial_Click(this, new RoutedEventArgs()); break;
+            case Key.T when !ctrl: vm.TapCmd.Execute(null); break;
+            case Key.J when ctrl: Jam_Click(this, new RoutedEventArgs()); break;
             case Key.F2: RenamePlaylist_Click(this, new RoutedEventArgs()); break;
             case Key.OemComma when ctrl: Settings_Click(this, new RoutedEventArgs()); break;
             default: handled = false; break;
@@ -108,6 +110,28 @@ public partial class MainWindow : Window
             el = el is Visual || el is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(el) : null;
         }
         return false;
+    }
+
+    // ================= JAM / detalhes =================
+    private JamWindow? _jam;
+    private void Jam_Click(object sender, RoutedEventArgs e)
+    {
+        if (_jam == null || !_jam.IsLoaded)
+        {
+            _jam = new JamWindow(ViewModel) { Owner = this };
+            _jam.Closed += (_, _) => _jam = null;
+            _jam.Show();
+        }
+        else { if (_jam.WindowState == WindowState.Minimized) _jam.WindowState = WindowState.Normal; _jam.Activate(); }
+    }
+
+    private string _bpmBefore = "";
+    private void BpmBox_GotFocus(object sender, RoutedEventArgs e) => _bpmBefore = BpmBox.Text;
+    private void BpmBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // BPM escrito à mão fica bloqueado (a análise já não o substitui)
+        System.Windows.Data.BindingOperations.GetBindingExpression(BpmBox, TextBox.TextProperty)?.UpdateSource();
+        if (BpmBox.Text != _bpmBefore && ViewModel.SelectedTrack is { } t && t.Bpm is > 0) t.BpmLocked = true;
     }
 
     // ================= Menus =================

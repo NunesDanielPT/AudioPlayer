@@ -138,8 +138,9 @@
                         <Slider x:Name="XfSlider" Minimum="0.5" Maximum="20" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding CrossfadeSeconds}" Width="320" HorizontalAlignment="Left"/>
                         <CheckBox Content="{Binding [SmartMix], Source={x:Static c:Loc.I}}" IsChecked="{Binding SmartMixPoints}" Margin="0,10,0,0"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding [SmartMixHint], Source={x:Static c:Loc.I}}"/>
-                        <TextBlock Style="{StaticResource Row}" Text="{Binding [EndAction], Source={x:Static c:Loc.I}}"/>
-                        <ComboBox x:Name="EndBox" Width="320" HorizontalAlignment="Left"/>
+                        <CheckBox Content="{Binding [AlignBeats], Source={x:Static c:Loc.I}}" IsChecked="{Binding AlignBeats}"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [AlignBeatsHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding [StackModeHint], Source={x:Static c:Loc.I}}"/>
                         <TextBlock Style="{StaticResource Row}">
                             <Run Text="{Binding [FadeOutTime], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding Value, ElementName=FoSlider, Mode=OneWay, StringFormat={}{0:0.0}}"/><Run Text=" s"/>
                         </TextBlock>

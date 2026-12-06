@@ -54,8 +54,12 @@ public sealed class StateBrushConverter : IValueConverter
 
 public sealed class NotNullVisConverter : IValueConverter
 {
-    public object Convert(object? v, Type t, object? p, CultureInfo c) =>
-        (v is string s ? s.Length > 0 : v != null) ? Visibility.Visible : Visibility.Collapsed;
+    public object Convert(object? v, Type t, object? p, CultureInfo c)
+    {
+        bool has = v is string s ? s.Length > 0 : v != null;
+        if (p as string == "invert") has = !has;
+        return has ? Visibility.Visible : Visibility.Collapsed;
+    }
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
 }
 
@@ -63,5 +67,27 @@ public sealed class DbTextConverter : IValueConverter
 {
     public object Convert(object? v, Type t, object? p, CultureInfo c) =>
         v is double d ? (d <= -60 ? "-∞" : d.ToString("0.0", c)) : "";
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
+}
+
+public sealed class NotNullBoolConverter : IValueConverter
+{
+    public object Convert(object? v, Type t, object? p, CultureInfo c) => v != null;
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
+}
+
+/// <summary>"#RRGGBB" → pincel, com opacidade opcional (parâmetro 0..1).</summary>
+public sealed class ColorBrushConverter : IValueConverter
+{
+    public object Convert(object? v, Type t, object? p, CultureInfo c)
+    {
+        try
+        {
+            var col = (Color)ColorConverter.ConvertFromString(v as string ?? "#3DA5F4");
+            if (p is string ps && double.TryParse(ps, NumberStyles.Float, CultureInfo.InvariantCulture, out var a)) col.A = (byte)(255 * Math.Clamp(a, 0, 1));
+            var b = new SolidColorBrush(col); b.Freeze(); return b;
+        }
+        catch { return Brushes.SteelBlue; }
+    }
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
 }

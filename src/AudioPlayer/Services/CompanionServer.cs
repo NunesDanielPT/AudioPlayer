@@ -24,7 +24,7 @@ public sealed class CompanionServer : IDisposable
     public Func<string>? Status { get; set; }
 
     public static readonly string[] Commands =
-        { "play", "pause", "toggle", "stop", "next", "prev", "fade", "automix", "normalize", "volume", "track", "playlist", "seek", "status" };
+        { "play", "pause", "toggle", "stop", "next", "prev", "fade", "automix", "normalize", "volume", "track", "playlist", "seek", "stackmode", "jam", "jamstop", "status" };
 
     public void Start(int oscPort, int httpPort)
     {

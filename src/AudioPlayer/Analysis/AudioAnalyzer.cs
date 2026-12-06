@@ -18,6 +18,7 @@ public sealed class AnalysisResult
     public double LastAudible { get; set; }
     public double MixOut { get; set; }
     public double Energy { get; set; }       // 0..1, para o modo "Semelhante"
+    public double BeatOffset { get; set; }   // s, primeira batida da grelha
     public float[] Peaks { get; set; } = Array.Empty<float>();
 }
 
@@ -29,7 +30,7 @@ public sealed class AnalysisResult
 public static class AudioAnalyzer
 {
     public const int WaveformBins = 1500;
-    private const int CacheVersion = 2;
+    private const int CacheVersion = 3;
 
     public static AnalysisResult Analyze(string path, CancellationToken ct = default)
     {
@@ -118,7 +119,9 @@ public static class AudioAnalyzer
         res.LastAudible = last < 0 ? totalSec : Math.Min(totalSec, (last + 1) * 0.1 + 0.1);
 
         res.MixOut = FindMixOut(subMs, res.IntegratedLufs, res.LastAudible);
-        res.Bpm = EstimateBpm(env.ToArray());
+        var onset = Onsets(env.ToArray());
+        res.Bpm = EstimateBpm(onset);
+        res.BeatOffset = res.Bpm > 0 ? BeatPhase(onset, res.Bpm, totalSec) : 0;
         res.Energy = Math.Clamp((res.IntegratedLufs + 30) / 25.0, 0, 1);
 
         SaveCache(path, res);
@@ -162,22 +165,51 @@ public static class AudioAnalyzer
         return mixOut;
     }
 
-    /// <summary>BPM por autocorrelação da envolvente de onsets (fluxo de energia positivo), 100 fps.</summary>
-    private static double EstimateBpm(float[] energy)
+    /// <summary>Envolvente de onsets (fluxo positivo de energia em log), 100 fps.</summary>
+    private static double[] Onsets(float[] energy)
     {
-        const double fps = 100.0;
-        if (energy.Length < fps * 10) return 0;
-        // usa até 90 s do meio da faixa
-        int len = (int)Math.Min(energy.Length, fps * 90);
-        int start = Math.Max(0, (energy.Length - len) / 2);
-        var on = new double[len];
-        double prev = Math.Log10(energy[start] + 1e-9);
-        for (int i = 1; i < len; i++)
+        var on = new double[energy.Length];
+        if (energy.Length < 2) return on;
+        double prev = Math.Log10(energy[0] + 1e-9);
+        for (int i = 1; i < energy.Length; i++)
         {
-            double e = Math.Log10(energy[start + i] + 1e-9);
+            double e = Math.Log10(energy[i] + 1e-9);
             on[i] = Math.Max(0, e - prev);
             prev = e;
         }
+        return on;
+    }
+
+    /// <summary>Fase da grelha de batidas: o deslocamento que mais coincide com os onsets em toda a faixa.</summary>
+    private static double BeatPhase(double[] onFull, double bpm, double totalSec)
+    {
+        const double fps = 100.0;
+        double period = fps * 60 / bpm;
+        int steps = Math.Max(1, (int)period);
+        double best = double.MinValue; int bestPhase = 0;
+        for (int ph = 0; ph < steps; ph++)
+        {
+            double sum = 0;
+            for (double k = ph; k < onFull.Length; k += period)
+            {
+                int i = (int)k;
+                // pequena janela de ±1 frame para tolerar arredondamentos
+                sum += onFull[i] + 0.5 * ((i > 0 ? onFull[i - 1] : 0) + (i + 1 < onFull.Length ? onFull[i + 1] : 0));
+            }
+            if (sum > best) { best = sum; bestPhase = ph; }
+        }
+        return Math.Round(bestPhase / fps, 3);
+    }
+
+    /// <summary>BPM por autocorrelação da envolvente de onsets, 100 fps (usa até 90 s do meio da faixa).</summary>
+    private static double EstimateBpm(double[] onFull)
+    {
+        const double fps = 100.0;
+        if (onFull.Length < fps * 10) return 0;
+        int len = (int)Math.Min(onFull.Length, fps * 90);
+        int start = Math.Max(0, (onFull.Length - len) / 2);
+        var on = new double[len];
+        Array.Copy(onFull, start, on, 0, len);
         double mean = on.Average();
         for (int i = 0; i < len; i++) on[i] -= mean;
 

@@ -10,7 +10,8 @@ public sealed class Track : ObservableObject
 {
     private string _path = "", _title = "", _artist = "", _genre = "";
     private double _duration, _trimIn, _trimOut, _userGainDb;
-    private double? _lufs, _peakDb, _rmsDb, _bpm, _mixOut, _mixIn, _endAudible;
+    private double? _lufs, _peakDb, _rmsDb, _bpm, _mixOut, _mixIn, _endAudible, _beatOffset;
+    private bool _bpmLocked;
     private bool _analyzed, _analyzing;
     private TrackState _state;
 
@@ -32,7 +33,11 @@ public sealed class Track : ObservableObject
     public double? Lufs { get => _lufs; set { if (Set(ref _lufs, value)) OnPropertyChanged(nameof(LufsText)); } }
     public double? PeakDb { get => _peakDb; set => Set(ref _peakDb, value); }
     public double? RmsDb { get => _rmsDb; set => Set(ref _rmsDb, value); }
-    public double? Bpm { get => _bpm; set => Set(ref _bpm, value); }
+    public double? Bpm { get => _bpm; set { if (Set(ref _bpm, value)) OnPropertyChanged(nameof(BpmText)); } }
+    /// <summary>BPM definido à mão (tap / edição) — a análise não o substitui.</summary>
+    public bool BpmLocked { get => _bpmLocked; set => Set(ref _bpmLocked, value); }
+    /// <summary>Posição (s) da primeira batida detetada — grelha de batidas = BeatOffset + k·60/BPM.</summary>
+    public double? BeatOffset { get => _beatOffset; set => Set(ref _beatOffset, value); }
     /// <summary>Ponto sugerido para começar a saída/mistura (s).</summary>
     public double? MixOut { get => _mixOut; set => Set(ref _mixOut, value); }
     /// <summary>Primeiro ponto audível (s).</summary>
@@ -44,6 +49,7 @@ public sealed class Track : ObservableObject
     [JsonIgnore] public bool Analyzing { get => _analyzing; set => Set(ref _analyzing, value); }
     [JsonIgnore] public TrackState State { get => _state; set => Set(ref _state, value); }
     [JsonIgnore] public float[]? Peaks { get; set; }
+    [JsonIgnore] public string BpmText => Bpm is double b && b > 0 ? $"{b:0.#}" : "—";
     [JsonIgnore] public string LufsText => Lufs is double l ? $"{l:0.0}" : "—";
 
     /// <summary>Fim efetivo do trim.</summary>
@@ -73,6 +79,7 @@ public sealed class Track : ObservableObject
             if (!string.IsNullOrWhiteSpace(f.Tag.Title)) t.Title = f.Tag.Title.Trim();
             t.Artist = (f.Tag.FirstPerformer ?? f.Tag.FirstAlbumArtist ?? "").Trim();
             t.Genre = (f.Tag.FirstGenre ?? "").Trim();
+            if (f.Tag.BeatsPerMinute > 0) t.Bpm = f.Tag.BeatsPerMinute;
             t.Duration = f.Properties.Duration.TotalSeconds;
         }
         catch (Exception ex) { Log.Error("Tags " + path, ex); }
@@ -82,6 +89,22 @@ public sealed class Track : ObservableObject
             catch (Exception ex) { Log.Error("Duration " + path, ex); }
         }
         return t;
+    }
+
+    /// <summary>Grava título, artista, género e BPM nas tags do ficheiro.</summary>
+    public bool WriteTags()
+    {
+        try
+        {
+            using var f = TagLib.File.Create(Path);
+            f.Tag.Title = Title;
+            f.Tag.Performers = string.IsNullOrWhiteSpace(Artist) ? Array.Empty<string>() : new[] { Artist };
+            f.Tag.Genres = string.IsNullOrWhiteSpace(Genre) ? Array.Empty<string>() : new[] { Genre };
+            if (Bpm is double b && b > 0) f.Tag.BeatsPerMinute = (uint)Math.Round(b);
+            f.Save();
+            return true;
+        }
+        catch (Exception ex) { Log.Error("WriteTags " + Path, ex); return false; }
     }
 
     public void WriteGenreTag()

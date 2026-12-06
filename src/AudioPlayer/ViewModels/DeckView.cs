@@ -8,6 +8,8 @@ public sealed class DeckView : ObservableObject
     private double _position, _length, _remaining, _level;
     private bool _playing, _active, _fading;
     private double? _bpm, _lufs;
+    private bool _beatOn;
+    private int _beatNumber;
 
     public string Name { get; }
     public DeckView(string name) => Name = name;
@@ -22,7 +24,12 @@ public sealed class DeckView : ObservableObject
     public bool IsPlaying { get => _playing; set => Set(ref _playing, value); }
     public bool IsActive { get => _active; set => Set(ref _active, value); }
     public bool IsFading { get => _fading; set => Set(ref _fading, value); }
-    public double? Bpm { get => _bpm; set => Set(ref _bpm, value); }
+    public double? Bpm { get => _bpm; set { if (Set(ref _bpm, value)) OnPropertyChanged(nameof(BpmText)); } }
+    public string BpmText => Bpm is double b && b > 0 ? $"{b:0.#}" : "—";
+    /// <summary>Verdadeiro durante o início de cada batida (pisca no deck).</summary>
+    public bool BeatOn { get => _beatOn; set => Set(ref _beatOn, value); }
+    /// <summary>Tempo dentro do compasso (1–4).</summary>
+    public int BeatNumber { get => _beatNumber; set => Set(ref _beatNumber, value); }
     public double? Lufs { get => _lufs; set => Set(ref _lufs, value); }
 
     public string PositionText => Fmt(Position);
