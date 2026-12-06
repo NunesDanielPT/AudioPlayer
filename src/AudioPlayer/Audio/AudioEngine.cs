@@ -67,14 +67,24 @@ public sealed class AudioEngine : IDisposable
     public static string? ActiveAsioDriver { get; private set; }
 
     public event Action<DeckProvider>? DeckFinished;
+    /// <summary>A saída falhou (ex.: dispositivo desligado). Disparado fora da thread da UI.</summary>
+    public event Action? OutputLost;
+
+    /// <summary>ID do endpoint WASAPI aberto agora (para saber se a predefinida mudou).</summary>
+    public string? CurrentEndpointId { get; private set; }
+    /// <summary>A saída escolhida não estava disponível e está a usar-se a predefinida.</summary>
+    public bool IsFallback { get; private set; }
+
+    private int _generation;
 
     public void Start(AppSettings s, IReadOnlyList<OutputDeviceInfo> devices)
     {
         StopOutput();
-        var dev = devices.FirstOrDefault(d => d.Kind == s.OutputKind && d.Id == s.OutputId)
-                  ?? devices.First();
+        var dev = devices.FirstOrDefault(d => d.Kind == s.OutputKind && d.Id == s.OutputId);
+        IsFallback = dev == null && s.OutputKind != OutputKind.Default;
+        dev ??= devices.First();
 
-        int[] rates = s.OutputKind == OutputKind.Asio
+        int[] rates = dev.Kind == OutputKind.Asio
             ? new[] { s.SampleRate, 48000, 44100, 96000 }.Distinct().ToArray()
             : new[] { s.SampleRate };
 
@@ -83,17 +93,7 @@ public sealed class AudioEngine : IDisposable
             try
             {
                 Build(rate, s);
-                _out = CreateOutput(dev, s);
-                _out.Init(new SampleToWaveProvider(Master));
-                _out.PlaybackStopped += (_, e) =>
-                {
-                    if (e.Exception != null) { Log.Error("Output stopped", e.Exception); OutputOk = false; LastError = e.Exception.Message; }
-                };
-                _out.Play();
-                OutputName = dev.Display;
-                OutputOk = true; LastError = null;
-                Log.Info($"Saída: {dev.Display} @ {rate} Hz");
-                ActiveAsioDriver = dev.Kind == OutputKind.Asio ? dev.Id : null;
+                Open(dev, s);
                 return;
             }
             catch (Exception ex)
@@ -104,17 +104,74 @@ public sealed class AudioEngine : IDisposable
             }
         }
 
-        // Último recurso: saída por defeito, para nunca ficar sem som.
+        // Último recurso: saída predefinida, para nunca ficar sem som.
         try
         {
             Build(48000, s);
-            _out = new WasapiOut(AudioClientShareMode.Shared, true, Math.Max(50, s.LatencyMs));
-            _out.Init(new SampleToWaveProvider(Master));
-            _out.Play();
-            OutputName = Loc.T("DeviceDefault") + " (fallback)";
-            OutputOk = true;
+            Open(devices.First(d => d.Kind == OutputKind.Default), s);
+            IsFallback = true;
         }
         catch (Exception ex) { Log.Error("Fallback output", ex); OutputOk = false; LastError = ex.Message; }
+    }
+
+    /// <summary>
+    /// Troca só o dispositivo de saída, mantendo os decks a tocar (usado quando se ligam/desligam
+    /// fones ou a predefinida do Windows muda). Se o escolhido não existir, usa a predefinida.
+    /// </summary>
+    public void Reopen(AppSettings s, IReadOnlyList<OutputDeviceInfo> devices)
+    {
+        if (Master == null) { Start(s, devices); return; }
+        StopOutput();
+        var dev = devices.FirstOrDefault(d => d.Kind == s.OutputKind && d.Id == s.OutputId);
+        IsFallback = dev == null && s.OutputKind != OutputKind.Default;
+        dev ??= devices.First(d => d.Kind == OutputKind.Default);
+        try { Open(dev, s); }
+        catch (Exception ex)
+        {
+            Log.Error("Reopen " + dev.Display, ex);
+            LastError = ex.Message;
+            StopOutput();
+            if (dev.Kind == OutputKind.Default) { OutputOk = false; return; }
+            try { Open(devices.First(d => d.Kind == OutputKind.Default), s); IsFallback = true; }
+            catch (Exception ex2) { Log.Error("Reopen fallback", ex2); OutputOk = false; LastError = ex2.Message; }
+        }
+    }
+
+    private void Open(OutputDeviceInfo dev, AppSettings s)
+    {
+        var (player, endpoint) = CreateOutput(dev, s);
+        int gen = ++_generation;
+        _out = player;
+        _out.Init(new SampleToWaveProvider(Master));
+        _out.PlaybackStopped += (_, e) =>
+        {
+            if (e.Exception == null || gen != _generation) return; // paragem pedida por nós
+            Log.Error("Output stopped", e.Exception);
+            OutputOk = false; LastError = e.Exception.Message;
+            OutputLost?.Invoke();
+        };
+        _out.Play();
+        CurrentEndpointId = endpoint;
+        OutputName = dev.Kind == OutputKind.Default && endpoint != null
+            ? $"{Loc.T("DeviceDefault")} → {EndpointName(endpoint)}"
+            : dev.Display;
+        if (IsFallback) OutputName += " (fallback)";
+        OutputOk = true; LastError = null;
+        ActiveAsioDriver = dev.Kind == OutputKind.Asio ? dev.Id : null;
+        Log.Info($"Saída: {OutputName} @ {SampleRate} Hz");
+    }
+
+    private static string EndpointName(string id)
+    {
+        try { using var en = new MMDeviceEnumerator(); return en.GetDevice(id).FriendlyName; }
+        catch { return "?"; }
+    }
+
+    /// <summary>ID da saída predefinida (multimédia) do Windows, ou null.</summary>
+    public static string? DefaultEndpointId()
+    {
+        try { using var en = new MMDeviceEnumerator(); return en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia).ID; }
+        catch { return null; }
     }
 
     private void Build(int rate, AppSettings s)
@@ -131,7 +188,7 @@ public sealed class AudioEngine : IDisposable
         Master = new MasterProvider(_mixer) { Volume = (float)s.MasterVolume, Limiter = s.Limiter };
     }
 
-    private static IWavePlayer CreateOutput(OutputDeviceInfo dev, AppSettings s)
+    private static (IWavePlayer player, string? endpointId) CreateOutput(OutputDeviceInfo dev, AppSettings s)
     {
         switch (dev.Kind)
         {
@@ -139,15 +196,20 @@ public sealed class AudioEngine : IDisposable
                 var asio = new AsioOut(dev.Id);
                 int maxOffset = Math.Max(0, asio.DriverOutputChannelCount - 2);
                 asio.ChannelOffset = Math.Clamp(s.AsioChannelOffset, 0, maxOffset);
-                return asio;
+                return (asio, null);
             case OutputKind.Wasapi:
                 using (var en = new MMDeviceEnumerator())
                 {
                     var mm = en.GetDevice(dev.Id);
-                    return new WasapiOut(mm, AudioClientShareMode.Shared, true, Math.Max(30, s.LatencyMs));
+                    return (new WasapiOut(mm, AudioClientShareMode.Shared, true, Math.Max(30, s.LatencyMs)), mm.ID);
                 }
             default:
-                return new WasapiOut(AudioClientShareMode.Shared, true, Math.Max(30, s.LatencyMs));
+                // Predefinida: abre explicitamente o endpoint multimédia atual, para depois detetarmos mudanças.
+                using (var en = new MMDeviceEnumerator())
+                {
+                    var mm = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                    return (new WasapiOut(mm, AudioClientShareMode.Shared, true, Math.Max(30, s.LatencyMs)), mm.ID);
+                }
         }
     }
 
@@ -161,6 +223,8 @@ public sealed class AudioEngine : IDisposable
     public void StopOutput()
     {
         ActiveAsioDriver = null;
+        CurrentEndpointId = null;
+        _generation++;
         try { _out?.Stop(); } catch { }
         try { _out?.Dispose(); } catch { }
         _out = null;

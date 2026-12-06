@@ -25,6 +25,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly CompanionServer _companion = new();
     private readonly YtDownloader _yt = new();
     private readonly DispatcherTimer _timer;
+    private readonly DeviceWatcher _watcher = new();
+    private readonly DispatcherTimer _devTimer;
     private readonly SemaphoreSlim _analysisGate = new(1, 1);
     private readonly HashSet<Track> _played = new();
     private CancellationTokenSource? _dlCts;
@@ -51,6 +53,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _engine.DeckFinished += d => _ui.InvokeAsync(() => OnDeckFinished(d));
         RestartAudio();
+
+        // Fones / USB / Bluetooth ligados ou desligados, ou mudança da predefinida do Windows:
+        // espera um pouco (o Windows manda vários avisos seguidos) e troca a saída sem parar a música.
+        _devTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _devTimer.Tick += (_, _) => { _devTimer.Stop(); OnDevicesChanged(); };
+        void Kick() => _ui.InvokeAsync(() => { _devTimer.Stop(); _devTimer.Start(); });
+        _watcher.Changed += Kick;
+        _engine.OutputLost += Kick;
+        _watcher.Start();
 
         _companion.Handler = (cmd, arg) => _ui.Invoke(new Func<string>(() => ExecuteRemote(cmd, arg)));
         _companion.Status = () => _ui.Invoke(new Func<string>(StatusJson));
@@ -877,6 +888,37 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (!_engine.OutputOk) Status = Loc.T("ErrOutput") + " " + _engine.LastError;
     }
 
+    /// <summary>Reage a mudanças de dispositivos: segue a predefinida, cai para a predefinida se a escolhida desaparecer e volta quando reaparecer.</summary>
+    private void OnDevicesChanged()
+    {
+        try
+        {
+            Devices = AudioDevices.Enumerate(reprobeAsio: false);
+            bool selectedPresent = Settings.OutputKind == OutputKind.Default ||
+                                   Devices.Any(d => d.Kind == Settings.OutputKind && d.Id == Settings.OutputId);
+            bool reopen;
+            if (!_engine.OutputOk) reopen = true;
+            else if (Settings.OutputKind == OutputKind.Default)
+            {
+                var def = AudioEngine.DefaultEndpointId();
+                reopen = def != null && def != _engine.CurrentEndpointId;
+            }
+            else reopen = selectedPresent == _engine.IsFallback; // desapareceu (e ainda não caiu) ou voltou (e está em fallback)
+
+            if (reopen)
+            {
+                _engine.Reopen(Settings, Devices);
+                Status = !_engine.OutputOk ? Loc.T("ErrOutput") + " " + _engine.LastError
+                       : _engine.IsFallback ? string.Format(Loc.T("OutputGoneFallback"), _engine.OutputName)
+                       : string.Format(Loc.T("OutputSwitched"), _engine.OutputName);
+            }
+
+            if (IsPreviewing && !Devices.Any(d => d.Kind == OutputKind.Wasapi && d.Id == Settings.PreviewDeviceId)) StopPreview();
+            OnPropertyChanged(nameof(OutputName)); OnPropertyChanged(nameof(OutputIsDante)); OnPropertyChanged(nameof(OutputOk));
+        }
+        catch (Exception ex) { Log.Error("DevicesChanged", ex); }
+    }
+
     public void ApplySettings(AppSettings s)
     {
         bool audioChanged = s.OutputKind != Settings.OutputKind || s.OutputId != Settings.OutputId ||
@@ -969,6 +1011,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _devTimer.Stop();
+        _watcher.Dispose();
         _companion.Dispose();
         _preview.Dispose();
         _engine.Dispose();

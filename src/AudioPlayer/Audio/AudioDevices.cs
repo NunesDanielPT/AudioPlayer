@@ -38,7 +38,8 @@ public static class AudioDevices
         return DanteHints.Any(h => n.Contains(h));
     }
 
-    public static List<OutputDeviceInfo> Enumerate()
+    /// <param name="reprobeAsio">false = usa os dados ASIO já conhecidos (rápido, não abre drivers) — para ligações a quente.</param>
+    public static List<OutputDeviceInfo> Enumerate(bool reprobeAsio = true)
     {
         var list = new List<OutputDeviceInfo> { new() { Kind = OutputKind.Default, Id = "", Name = "Default" } };
 
@@ -60,7 +61,7 @@ public static class AudioDevices
         {
             foreach (var drv in AsioOut.GetDriverNames())
             {
-                var info = ProbeAsio(drv);
+                var info = !reprobeAsio && AsioCache.TryGetValue(drv, out var known) ? known : ProbeAsio(drv);
                 list.Add(info);
             }
         }
