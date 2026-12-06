@@ -8,7 +8,7 @@ public sealed class DeckView : ObservableObject
     private double _position, _length, _remaining, _level;
     private bool _playing, _active, _fading;
     private double? _bpm, _lufs;
-    private bool _beatOn;
+    private bool _beatOn, _isNext;
     private int _beatNumber;
 
     public string Name { get; }
@@ -24,6 +24,8 @@ public sealed class DeckView : ObservableObject
     public bool IsPlaying { get => _playing; set => Set(ref _playing, value); }
     public bool IsActive { get => _active; set => Set(ref _active, value); }
     public bool IsFading { get => _fading; set => Set(ref _fading, value); }
+    /// <summary>Este deck está só a mostrar a próxima faixa (B), sem tocar.</summary>
+    public bool IsNext { get => _isNext; set => Set(ref _isNext, value); }
     public double? Bpm { get => _bpm; set { if (Set(ref _bpm, value)) OnPropertyChanged(nameof(BpmText)); } }
     public string BpmText => Bpm is double b && b > 0 ? $"{b:0.#}" : "—";
     /// <summary>Verdadeiro durante o início de cada batida (pisca no deck).</summary>

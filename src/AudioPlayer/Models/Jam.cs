@@ -9,7 +9,7 @@ public enum PadMode { OneShot, Loop, Hold }
 /// <summary>Um botão do modo JAM: um excerto (início/fim) de uma faixa.</summary>
 public sealed class JamPad : ObservableObject
 {
-    private string _name = "", _path = "", _color = "#3DA5F4", _key = "";
+    private string _name = "", _path = "", _color = "", _key = "";
     private double _start, _end, _gainDb, _fadeIn, _fadeOut = 0.05, _duration;
     private PadMode _mode = PadMode.OneShot;
     private bool _playing;
@@ -38,6 +38,8 @@ public sealed class JamPad : ObservableObject
     // estado ao vivo
     [JsonIgnore] public bool IsPlaying { get => _playing; set => Set(ref _playing, value); }
     [JsonIgnore] public double Position { get => _position; set => Set(ref _position, value); }
+    private string _remainingText = "";
+    [JsonIgnore] public string RemainingText { get => _remainingText; set => Set(ref _remainingText, value); }
     [JsonIgnore] public double Progress { get => _progress; set => Set(ref _progress, value); }
     [JsonIgnore] public float[]? Peaks { get; set; }
 
@@ -52,7 +54,11 @@ public sealed class JamBank
 {
     public const int PadCount = 16;
     public static readonly string[] DefaultKeys = { "1", "2", "3", "4", "Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V" };
-    public static readonly string[] Palette = { "#3DA5F4", "#2ECC71", "#F39C12", "#E74C3C", "#9B59B6", "#1ABC9C", "#E91E63", "#F1C40F" };
+    public static readonly string[] Palette =
+    {
+        "#3DA5F4", "#2ECC71", "#F39C12", "#E74C3C", "#9B59B6", "#1ABC9C", "#E91E63", "#F1C40F",
+        "#00BCD4", "#8BC34A", "#FF5722", "#673AB7", "#FF9800", "#03A9F4", "#CDDC39", "#795548",
+    };
 
     /// <summary>Só um excerto de cada vez (disparar um para os outros).</summary>
     public bool Exclusive { get; set; } = true;
@@ -74,7 +80,9 @@ public sealed class JamBank
         {
             Pads[i].Index = i;
             if (string.IsNullOrEmpty(Pads[i].Key)) Pads[i].Key = DefaultKeys[i];
-            if (string.IsNullOrEmpty(Pads[i].Color)) Pads[i].Color = Palette[i % Palette.Length];
+            // cores diferentes por botão (bancos antigos ficavam todos azuis)
+            if (string.IsNullOrEmpty(Pads[i].Color) || (!Pads[i].IsAssigned && Pads[i].Color == "#3DA5F4" && i > 0))
+                Pads[i].Color = Palette[i % Palette.Length];
         }
     }
 }

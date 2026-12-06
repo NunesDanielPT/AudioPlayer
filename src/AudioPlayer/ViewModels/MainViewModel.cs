@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Windows.Data;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -43,6 +44,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DeckView DeckB { get; } = new("B");
     public JamViewModel Jam { get; }
     public sealed record StackModeOption(PlayMode Mode, string Label);
+    /// <summary>Cores para as faixas ("" = sem cor).</summary>
+    public static IReadOnlyList<string> TrackPalette { get; } = new[] { "" }.Concat(JamBank.Palette.Take(12)).ToArray();
     public IReadOnlyList<StackModeOption> StackModeOptions => new[]
     {
         new StackModeOption(PlayMode.PlayToEnd, "⏭  " + Loc.T("ModePlayToEnd")),
@@ -93,7 +96,58 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public Playlist? SelectedPlaylist
     {
         get => _selectedPlaylist;
-        set { if (Set(ref _selectedPlaylist, value)) { OnPropertyChanged(nameof(PlaylistSummary)); OnPropertyChanged(nameof(PlaylistWarning)); } }
+        set
+        {
+            if (!Set(ref _selectedPlaylist, value)) return;
+            BuildTrackView();
+            OnPropertyChanged(nameof(PlaylistSummary)); OnPropertyChanged(nameof(PlaylistWarning));
+            if (_active?.IsPlaying != true) RefreshUpNext();
+        }
+    }
+
+    private ListCollectionView? _trackView;
+    /// <summary>Faixas da playlist selecionada agrupadas em blocos (stacks / faixas soltas), pela ordem da lista.</summary>
+    public ListCollectionView? TrackView { get => _trackView; private set => Set(ref _trackView, value); }
+
+    private void BuildTrackView()
+    {
+        var pl = SelectedPlaylist;
+        if (pl == null) { TrackView = null; return; }
+        AssignGroups(pl);
+        var v = new ListCollectionView(pl.Tracks);
+        v.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Track.Group)));
+        TrackView = v;
+    }
+
+    /// <summary>Cada bloco contíguo de faixas com a mesma stack forma um grupo (as soltas também, mas sem cabeçalho).</summary>
+    private static void AssignGroups(Playlist pl)
+    {
+        TrackGroup? g = null; int run = 0;
+        foreach (var t in pl.Tracks)
+        {
+            var st = pl.FindStack(t.StackId);
+            if (st == null && t.StackId != null) t.StackId = null; // stack apagada
+            if (g == null || g.Stack != st) g = new TrackGroup { Stack = st, Run = run++ };
+            if (!ReferenceEquals(t.Group, g)) t.Group = g;
+        }
+    }
+
+    private bool _regroupPending;
+    /// <summary>Reagrupa depois de a lista mudar (adiado: não se pode mexer na vista durante o evento da coleção).</summary>
+    private void ScheduleRegroup()
+    {
+        if (_regroupPending) return;
+        _regroupPending = true;
+        _ui.InvokeAsync(() =>
+        {
+            _regroupPending = false;
+            var pl = SelectedPlaylist;
+            if (pl == null || TrackView == null) return;
+            var sel = SelectedTrack;
+            var before = pl.Tracks.Select(t => t.Group).ToList();
+            AssignGroups(pl);
+            if (!before.SequenceEqual(pl.Tracks.Select(t => t.Group))) { TrackView.Refresh(); SelectedTrack = sel; }
+        }, DispatcherPriority.Background);
     }
 
     private Track? _selectedTrack;
@@ -266,6 +320,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand MoveUpCmd { get; private set; } = null!;
     public RelayCommand MoveDownCmd { get; private set; } = null!;
     public RelayCommand TapCmd { get; private set; } = null!;
+    public RelayCommand CreateStackCmd { get; private set; } = null!;
+    public RelayCommand LeaveStackCmd { get; private set; } = null!;
+    public RelayCommand TrackColorCmd { get; private set; } = null!;
     public RelayCommand WriteTagsCmd { get; private set; } = null!;
     public RelayCommand UnlockBpmCmd { get; private set; } = null!;
     public RelayCommand HalveBpmCmd { get; private set; } = null!;
@@ -283,7 +340,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RemoveTracksCmd = new RelayCommand(RemoveSelected, () => SelectedTrack != null);
         NewPlaylistCmd = new RelayCommand(() => AddPlaylist(null));
         DeletePlaylistCmd = new RelayCommand(DeletePlaylist, () => SelectedPlaylist != null && Playlists.Count > 1);
-        PlaySelectedCmd = new RelayCommand(() => { if (SelectedTrack != null) PlayTrack(SelectedTrack, SelectedPlaylist, Settings.AutoMix); });
+        PlaySelectedCmd = new RelayCommand(() => { if (SelectedTrack != null) PlayTrack(SelectedTrack, SelectedPlaylist, Settings.AutoMix && _active?.IsPlaying == true); });
         PlayPauseCmd = new RelayCommand(PlayPause);
         StopCmd = new RelayCommand(StopAll);
         NextCmd = new RelayCommand(() => Next(true));
@@ -304,6 +361,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         MoveUpCmd = new RelayCommand(() => Move(-1), () => SelectedTrack != null);
         MoveDownCmd = new RelayCommand(() => Move(1), () => SelectedTrack != null);
         TapCmd = new RelayCommand(Tap, () => SelectedTrack != null);
+        CreateStackCmd = new RelayCommand(CreateStack, () => SelectedTrack != null);
+        LeaveStackCmd = new RelayCommand(() => { foreach (var t in Sel()) t.StackId = null; }, () => Sel().Any(t => t.StackId != null));
+        TrackColorCmd = new RelayCommand(c => { foreach (var t in Sel()) t.Color = c as string ?? ""; });
         WriteTagsCmd = new RelayCommand(() =>
         {
             var t = SelectedTrack;
@@ -323,7 +383,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         foreach (var pl in Playlists) Unhook(pl);
         Playlists.Clear();
-        AddPlaylist("Stack 1");
+        AddPlaylist("Playlist 1");
         Jam.Bank = JamBank.CreateDefault();
         ProjectPath = null;
         _played.Clear();
@@ -354,7 +414,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             foreach (var pl in Playlists) Unhook(pl);
             Playlists.Clear();
             foreach (var pl in p.Playlists) Playlists.Add(pl);
-            if (Playlists.Count == 0) AddPlaylist("Stack 1");
+            if (Playlists.Count == 0) AddPlaylist("Playlist 1");
             Jam.Bank = p.Jam ?? JamBank.CreateDefault();
             if (p.DownloadFolder != null) Settings.DownloadFolder = p.DownloadFolder;
             if (p.Normalize.HasValue) Settings.Normalize = p.Normalize.Value;
@@ -418,7 +478,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // ================= Playlists / faixas =================
     public Playlist AddPlaylist(string? name)
     {
-        var pl = new Playlist { Name = name ?? $"Stack {Playlists.Count + 1}" };
+        var pl = new Playlist { Name = name ?? $"Playlist {Playlists.Count + 1}" };
         Playlists.Add(pl);
         SelectedPlaylist = pl;
         return pl;
@@ -443,6 +503,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void Hook(Playlist pl)
     {
         pl.PropertyChanged += OnAnyChanged;
+        pl.Stacks.CollectionChanged += OnStacksChanged;
+        foreach (var st in pl.Stacks) st.PropertyChanged += OnStackChanged;
         pl.Tracks.CollectionChanged += OnTracksChanged;
         foreach (var t in pl.Tracks) t.PropertyChanged += OnTrackChanged;
     }
@@ -450,14 +512,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void Unhook(Playlist pl)
     {
         pl.PropertyChanged -= OnAnyChanged;
+        pl.Stacks.CollectionChanged -= OnStacksChanged;
+        foreach (var st in pl.Stacks) st.PropertyChanged -= OnStackChanged;
         pl.Tracks.CollectionChanged -= OnTracksChanged;
         foreach (var t in pl.Tracks) t.PropertyChanged -= OnTrackChanged;
     }
 
-    private void OnAnyChanged(object? s, PropertyChangedEventArgs e)
+    private void OnAnyChanged(object? s, PropertyChangedEventArgs e) => IsDirty = true;
+
+    private void OnStacksChanged(object? s, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems != null) foreach (Stack st in e.NewItems) st.PropertyChanged += OnStackChanged;
+        if (e.OldItems != null) foreach (Stack st in e.OldItems) st.PropertyChanged -= OnStackChanged;
+        IsDirty = true;
+        ScheduleRegroup();
+    }
+
+    private void OnStackChanged(object? s, PropertyChangedEventArgs e)
     {
         IsDirty = true;
-        if (e.PropertyName == nameof(Playlist.Mode)) { _shufflePick = null; RefreshUpNext(); }
+        if (e.PropertyName == nameof(Stack.Mode)) { _shufflePick = null; RefreshUpNext(); }
     }
 
     private void OnTracksChanged(object? s, NotifyCollectionChangedEventArgs e)
@@ -467,6 +541,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IsDirty = true;
         RefreshSummary();
         RefreshUpNext();
+        ScheduleRegroup();
         Jam?.RefreshLibrary();
     }
 
@@ -483,6 +558,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ApplyGains(); break;
             case nameof(Track.Genre):
                 RefreshUpNext(); break;
+            case nameof(Track.StackId):
+                ScheduleRegroup(); RefreshUpNext(); break;
+            case nameof(Track.Group): return;
         }
         if (e.PropertyName is nameof(Track.Lufs) or nameof(Track.TrimIn) or nameof(Track.TrimOut)) RefreshSummary();
         IsDirty = true;
@@ -566,6 +644,54 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = Settings.DownloadFolder };
         if (dlg.ShowDialog() == true) DownloadFolder = dlg.FolderName;
+    }
+
+    // ================= Stacks =================
+    private List<Track> Sel() =>
+        SelectedTracks.Count > 0 ? SelectedTracks.ToList() : SelectedTrack != null ? new List<Track> { SelectedTrack } : new List<Track>();
+
+    /// <summary>Cria uma stack com as faixas selecionadas (ficam juntas, na posição da primeira).</summary>
+    public void CreateStack()
+    {
+        var pl = SelectedPlaylist;
+        var sel = Sel().OrderBy(t => pl?.Tracks.IndexOf(t) ?? 0).ToList();
+        if (pl == null || sel.Count == 0) return;
+        var st = new Stack
+        {
+            Name = $"Stack {pl.Stacks.Count + 1}",
+            Color = JamBank.Palette[(pl.Stacks.Count + 4) % JamBank.Palette.Length],
+        };
+        pl.Stacks.Add(st);
+        int target = pl.Tracks.IndexOf(sel[0]);
+        foreach (var t in sel) // ordenadas: cada uma está sempre depois do alvo
+        {
+            t.StackId = st.Id;
+            int cur = pl.Tracks.IndexOf(t);
+            if (cur != target) pl.Tracks.Move(cur, target);
+            target++;
+        }
+        ScheduleRegroup();
+        Status = string.Format(Loc.T("StackCreated"), st.Name, sel.Count);
+    }
+
+    /// <summary>Apaga a stack mas mantém as faixas (ficam soltas).</summary>
+    public void DeleteStack(Stack st)
+    {
+        var pl = Playlists.FirstOrDefault(p => p.Stacks.Contains(st));
+        if (pl == null) return;
+        foreach (var t in pl.Tracks.Where(t => t.StackId == st.Id)) t.StackId = null;
+        pl.Stacks.Remove(st);
+    }
+
+    /// <summary>Toca a primeira faixa de uma stack.</summary>
+    public void PlayStack(Stack st)
+    {
+        var pl = Playlists.FirstOrDefault(p => p.Stacks.Contains(st));
+        var members = pl?.Members(st).Where(t => t.State != TrackState.Missing).ToList();
+        if (pl == null || members == null || members.Count == 0) return;
+        _shufflePick = null;
+        var first = st.Mode == PlayMode.LoopShuffle ? members[_rng.Next(members.Count)] : members[0];
+        PlayTrack(first, pl, Settings.AutoMix && _active?.IsPlaying == true);
     }
 
     // ================= Análise =================
@@ -687,16 +813,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Status = $"▶ {t.Title}";
     }
 
+    /// <summary>
+    /// Espaço (GO): toca a faixa selecionada. Se a selecionada já está no ar, pausa/retoma.
+    /// Depois de arrancar, a seleção passa para a seguinte (B) — Espaço outra vez toca-a.
+    /// Nunca ficam duas faixas a tocar, exceto durante a mistura do automix.
+    /// </summary>
     private void PlayPause()
     {
-        if (_active != null && _active.IsLoaded)
+        var sel = SelectedTrack;
+        if (_active is { IsLoaded: true } && (sel == null || sel == _active.Track))
         {
             if (_active.IsPlaying) { _active.Pause(); Status = Loc.T("Paused"); }
             else { _active.Play(0); Status = $"▶ {_active.Track?.Title}"; }
             return;
         }
-        var t = SelectedTrack ?? UpNext ?? SelectedPlaylist?.Tracks.FirstOrDefault();
-        if (t != null) PlayTrack(t, SelectedPlaylist, false);
+        var t = sel ?? UpNext ?? SelectedPlaylist?.Tracks.FirstOrDefault();
+        if (t == null) return;
+        PlayTrack(t, SelectedPlaylist, Settings.AutoMix && _active?.IsPlaying == true);
+        if (UpNext != null && FindPlaylist(UpNext) == SelectedPlaylist) SelectedTrack = UpNext;
     }
 
     public void StopAll()
@@ -738,51 +872,66 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         PlayTrack(t, pl, false);
     }
 
+    /// <summary>A faixa B (a seguir) — ver <see cref="NextPlan"/>.</summary>
+    private Track? ComputeNext() => NextPlan().next;
+
     /// <summary>
-    /// Escolhe a próxima faixa: primeiro o modo da stack (até ao fim / loop seguido / loop aleatório / uma e para)
-    /// e, com automix, a escolha por género ou semelhança (BPM, loudness, género).
+    /// Regras do A/B:
+    ///  • faixa solta → B é a de baixo; no fim para (ou segue, conforme Definições), a não ser com automix;
+    ///  • dentro de uma stack → o modo da stack decide: loop seguido, loop aleatório, até ao fim (no fim da stack
+    ///    para e B passa a ser a faixa a seguir à stack) ou uma faixa e para;
+    ///  • automix → segue sempre; nos modos género/semelhante escolhe por género, BPM e loudness.
     /// </summary>
-    private Track? ComputeNext()
+    private (Track? next, bool auto) NextPlan()
     {
         var pl = _activePlaylist ?? SelectedPlaylist;
-        if (pl == null || pl.Tracks.Count == 0) return null;
+        if (pl == null || pl.Tracks.Count == 0) return (null, false);
         var cur = OnAir;
-        var valid = pl.Tracks.Where(t => t.State != TrackState.Missing).ToList();
-        if (valid.Count == 0) return null;
-        int idx = cur != null ? pl.Tracks.IndexOf(cur) : -1;
-        bool loop = pl.Mode is PlayMode.LoopSequential or PlayMode.LoopShuffle;
+        bool Ok(Track t) => t.State != TrackState.Missing;
+        if (cur == null || !pl.Tracks.Contains(cur))
+        {
+            var first = (SelectedPlaylist == pl ? SelectedTrack : null) ?? pl.Tracks.FirstOrDefault(Ok);
+            return (first, false);
+        }
+        int idx = pl.Tracks.IndexOf(cur);
+        Track? Below(int from) => pl.Tracks.Skip(from + 1).FirstOrDefault(Ok);
+        var stack = pl.FindStack(cur.StackId);
 
-        // ordem a partir da faixa atual
-        var after = idx < 0 ? valid : pl.Tracks.Skip(idx + 1).Where(t => t.State != TrackState.Missing).ToList();
-        var wrapped = idx < 0 ? valid : after.Concat(pl.Tracks.Take(Math.Max(0, idx)).Where(t => t.State != TrackState.Missing)).ToList();
+        if (stack != null)
+        {
+            var members = pl.Members(stack).Where(Ok).ToList();
+            int mi = members.IndexOf(cur);
+            switch (stack.Mode)
+            {
+                case PlayMode.LoopSequential:
+                    return (members.Count > 1 ? members[(mi + 1) % members.Count] : cur, true);
+                case PlayMode.LoopShuffle:
+                    return (PickShuffle(members, cur), true);
+                case PlayMode.PlayToEnd:
+                    if (mi >= 0 && mi + 1 < members.Count) return (members[mi + 1], true);
+                    {
+                        int lastIdx = members.Count > 0 ? pl.Tracks.IndexOf(members[^1]) : idx;
+                        return (Below(lastIdx), Settings.AutoMix);
+                    }
+                default: // uma faixa e para
+                    return (Below(idx), Settings.AutoMix);
+            }
+        }
 
-        if (cur == null) return pl.Mode == PlayMode.LoopShuffle ? PickShuffle(valid, null) : valid.First();
-
-        // Automix inteligente (género / semelhante)
+        // faixa solta
         if (Settings.AutoMix && Settings.MixMode != AutoMixMode.PlaylistOrder)
         {
-            var pool = (loop ? wrapped : after).Where(t => t != cur).ToList();
+            var pool = pl.Tracks.Where(t => Ok(t) && t != cur && pl.FindStack(t.StackId) == null).ToList();
             var fresh = pool.Where(t => !_played.Contains(t)).ToList();
-            if (fresh.Count == 0)
-            {
-                if (!loop) return null;               // até ao fim: acabou
-                _played.Clear(); _played.Add(cur); fresh = pool;
-            }
-            if (fresh.Count == 0) return null;
+            if (fresh.Count == 0) return (null, false);
             if (Settings.MixMode == AutoMixMode.SameGenre && !string.IsNullOrWhiteSpace(cur.Genre))
             {
                 var same = fresh.Where(t => GenreMatch(t.Genre, cur.Genre)).ToList();
-                if (same.Count > 0) return same.OrderBy(t => Similarity(cur, t)).First(); // mesmo género, BPM mais compatível
+                if (same.Count > 0) return (same.OrderBy(t => Similarity(cur, t)).First(), true);
             }
-            return fresh.OrderBy(t => Similarity(cur, t)).First();
+            return (fresh.OrderBy(t => Similarity(cur, t)).First(), true);
         }
-
-        switch (pl.Mode)
-        {
-            case PlayMode.LoopShuffle: return PickShuffle(valid, cur);
-            case PlayMode.LoopSequential: return wrapped.FirstOrDefault(t => t != cur) ?? cur;
-            default: return after.FirstOrDefault(); // até ao fim / uma e para
-        }
+        return (Below(idx), Settings.AutoMix || Settings.EndAction == EndAction.Next);
     }
 
     /// <summary>Aleatório sem repetir até todas tocarem; a escolha fica fixa até ser usada.</summary>
@@ -833,16 +982,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (d.Track != null && d.Track.State == TrackState.Playing) { d.Track.State = TrackState.Played; }
         if (d != _active) return; // o deck que saiu num crossfade
-        var mode = (_activePlaylist ?? SelectedPlaylist)?.Mode ?? PlayMode.PlayToEnd;
-        if (Settings.AutoMix || mode != PlayMode.SingleTrack)
-        {
-            var n = UpNext ?? ComputeNext();
-            if (n != null) { PlayTrack(n, _activePlaylist, false); return; }
-            Status = Loc.T("EndOfStack");
-        }
-        else Status = Loc.T("TrackEnded");
+        var (n, auto) = NextPlan();
+        if (n != null && (auto || Settings.AutoMix)) { PlayTrack(n, _activePlaylist, false); return; }
+        Status = n == null ? Loc.T("EndOfStack") : Loc.T("TrackEnded");
         OnAir = null;
-        RefreshUpNext();
+        _active = null;
+        UpNext = n;
+        if (n != null && FindPlaylist(n) == SelectedPlaylist) SelectedTrack = n; // Espaço toca a B
     }
 
     // ================= Timer =================
@@ -850,8 +996,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            UpdateDeck(DeckA, _engine.DeckA);
-            UpdateDeck(DeckB, _engine.DeckB);
+            // A = no ar; B = a que está a sair durante a mistura, senão a próxima (B)
+            var onAir = _active != null && _active.IsLoaded ? _active : null;
+            var other = onAir != null ? OtherDeck(onAir) : null;
+            UpdateDeck(DeckA, onAir);
+            if (other is { IsPlaying: true }) UpdateDeck(DeckB, other);
+            else ShowNext(DeckB, UpNext);
             if (_engine.Master != null)
             {
                 MeterL = Decay(MeterL, ToDb(_engine.Master.PeakL));
@@ -907,9 +1057,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return (Math.Max(t.TrimIn, outPoint - xf), xf);
     }
 
+    private static void ShowNext(DeckView v, Track? t)
+    {
+        v.Title = t?.Title ?? "—";
+        v.Artist = t?.Artist ?? "";
+        v.Genre = t?.Genre ?? "";
+        v.Bpm = t?.Bpm; v.Lufs = t?.Lufs;
+        v.Length = t?.PlayLength ?? 0;
+        v.Position = 0;
+        v.Remaining = t?.PlayLength ?? 0;
+        v.IsPlaying = false; v.IsFading = false; v.IsActive = false;
+        v.Level = -90; v.BeatOn = false; v.BeatNumber = 0;
+        v.IsNext = true;
+    }
+
     private void UpdateDeck(DeckView v, DeckProvider? d)
     {
-        if (d == null) return;
+        v.IsNext = false;
+        if (d == null)
+        {
+            v.Title = "—"; v.Artist = v.Genre = ""; v.Bpm = v.Lufs = null; v.Length = v.Position = v.Remaining = 0;
+            v.IsPlaying = v.IsFading = v.IsActive = v.BeatOn = false; v.BeatNumber = 0; v.Level = -90;
+            return;
+        }
         var t = d.Track;
         v.Title = t?.Title ?? "—";
         v.Artist = t?.Artist ?? "";
@@ -1114,10 +1284,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                         break;
                     }
                 case "stackmode":
-                    if (SelectedPlaylist != null && arg != null)
-                        SelectedPlaylist.Mode = int.TryParse(arg, out var m) && m >= 0 && m <= 3 ? (PlayMode)m
-                            : Enum.TryParse<PlayMode>(arg, true, out var pm) ? pm : SelectedPlaylist.Mode;
-                    break;
+                    {
+                        var tr = OnAir ?? SelectedTrack;
+                        var st = tr != null ? FindPlaylist(tr)?.FindStack(tr.StackId) : null;
+                        if (st != null && arg != null)
+                            st.Mode = int.TryParse(arg, out var m) && m >= 0 && m <= 3 ? (PlayMode)m
+                                : Enum.TryParse<PlayMode>(arg, true, out var pm) ? pm : st.Mode;
+                        break;
+                    }
                 case "jam":
                     {
                         int i = (int)v - 1;
@@ -1148,7 +1322,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             remainingText = d != null ? DeckView.Fmt(d.Remaining) : "",
             next = UpNext?.Title ?? "",
             bpm = t?.Bpm ?? 0,
-            stackMode = (_activePlaylist ?? SelectedPlaylist)?.Mode.ToString() ?? "",
+            stack = t != null ? FindPlaylist(t)?.FindStack(t.StackId)?.Name ?? "" : "",
+            stackMode = t != null ? FindPlaylist(t)?.FindStack(t.StackId)?.Mode.ToString() ?? "" : "",
             automix = Settings.AutoMix,
             normalize = Settings.Normalize,
             volume = Math.Round(Settings.MasterVolume, 2),

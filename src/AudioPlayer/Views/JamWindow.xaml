@@ -16,8 +16,8 @@
         <!-- Um botão (pad) — usado na edição (pequeno) e na operação (grande) -->
         <DataTemplate x:Key="PadTemplate">
             <Border x:Name="PadBorder" CornerRadius="8" Margin="5" Padding="10,8" BorderThickness="3" Cursor="Hand"
-                    Background="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.28}"
-                    BorderBrush="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.55}"
+                    Background="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.55}"
+                    BorderBrush="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.95}"
                     PreviewMouseLeftButtonDown="Pad_MouseDown" PreviewMouseLeftButtonUp="Pad_MouseUp" MouseLeave="Pad_MouseLeave"
                     Tag="{Binding}">
                 <Grid>
@@ -37,6 +37,7 @@
                     <TextBlock Grid.Row="1" Text="{Binding Label}" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4"/>
                     <StackPanel Grid.Row="2">
+                        <TextBlock Text="{Binding RemainingText}" FontFamily="Consolas" FontWeight="Bold" HorizontalAlignment="Center" FontSize="15"/>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" FontSize="11" Text="{Binding Length, Converter={StaticResource Sec}}"/>
                             <TextBlock FontSize="11" Foreground="#CCFFFFFF" Text="{Binding Mode}"/>
@@ -48,7 +49,7 @@
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                    <Setter TargetName="PadBorder" Property="Background" Value="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.95}"/>
+                    <Setter TargetName="PadBorder" Property="Background" Value="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=1}"/>
                     <Setter TargetName="PadBorder" Property="BorderBrush" Value="White"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsAssigned}" Value="False">
@@ -200,6 +201,38 @@
 
             <!-- ================= OPERAÇÃO ================= -->
             <DockPanel Margin="10" Visibility="{Binding IsOperateMode, Converter={StaticResource BoolVis}}">
+                <!-- VUs do master (de baixo para cima) -->
+                <Border DockPanel.Dock="Left" Background="{StaticResource Panel}" CornerRadius="6" Padding="8" Margin="0,0,8,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="MASTER" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
+                        <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,4,0,0">
+                            <TextBlock Text="{Binding MeterLText}" FontFamily="Consolas" FontSize="10" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding MeterRText}" FontFamily="Consolas" FontSize="10" HorizontalAlignment="Center"/>
+                        </UniformGrid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="4"/>
+                                <ColumnDefinition Width="18"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- escala dB: 0 em cima, -60 em baixo -->
+                            <Grid Margin="0,0,4,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="0" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Row="1" Text="-10" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Row="2" Text="-20" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Row="3" Text="-30" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Row="4" Text="-40" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Row="5" Text="-50" FontSize="9" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                            </Grid>
+                            <ctl:LevelMeter Grid.Column="1" Db="{Binding MeterL}"/>
+                            <ctl:LevelMeter Grid.Column="3" Db="{Binding MeterR}"/>
+                        </Grid>
+                    </DockPanel>
+                </Border>
                 <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" CornerRadius="6" Padding="12" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -235,6 +268,17 @@
                             <TextBlock HorizontalAlignment="Right" Foreground="{StaticResource Dim}" Margin="0,4,0,0">
                                 <Run Text="{Binding [JamPlaying], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding PlayingCount, Mode=OneWay}"/>
                             </TextBlock>
+                            <ItemsControl ItemsSource="{Binding PlayingPads}" HorizontalAlignment="Right" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.6}" CornerRadius="3" Padding="6,1" Margin="0,1">
+                                            <TextBlock FontSize="12">
+                                                <Run Text="{Binding Number, Mode=OneWay, StringFormat={}#{0}}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding Label, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding RemainingText, Mode=OneWay}" FontFamily="Consolas"/>
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Grid>
                 </Border>

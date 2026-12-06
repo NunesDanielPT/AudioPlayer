@@ -81,13 +81,21 @@ public sealed class ColorBrushConverter : IValueConverter
 {
     public object Convert(object? v, Type t, object? p, CultureInfo c)
     {
+        if (v is not string str || str.Length == 0) return Brushes.Transparent;
         try
         {
-            var col = (Color)ColorConverter.ConvertFromString(v as string ?? "#3DA5F4");
+            var col = (Color)ColorConverter.ConvertFromString(str);
             if (p is string ps && double.TryParse(ps, NumberStyles.Float, CultureInfo.InvariantCulture, out var a)) col.A = (byte)(255 * Math.Clamp(a, 0, 1));
             var b = new SolidColorBrush(col); b.Freeze(); return b;
         }
         catch { return Brushes.SteelBlue; }
     }
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
+}
+
+/// <summary>Mostra "✕" no botão "sem cor" da paleta.</summary>
+public sealed class NoColorMarkConverter : IValueConverter
+{
+    public object Convert(object? v, Type t, object? p, CultureInfo c) => v is string s && s.Length == 0 ? "✕" : "";
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => Binding.DoNothing;
 }

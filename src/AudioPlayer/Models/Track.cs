@@ -8,7 +8,9 @@ public enum TrackState { Idle, Queued, Playing, Played, Missing }
 
 public sealed class Track : ObservableObject
 {
-    private string _path = "", _title = "", _artist = "", _genre = "";
+    private string _path = "", _title = "", _artist = "", _genre = "", _color = "", _notes = "";
+    private string? _stackId;
+    private TrackGroup? _group;
     private double _duration, _trimIn, _trimOut, _userGainDb;
     private double? _lufs, _peakDb, _rmsDb, _bpm, _mixOut, _mixIn, _endAudible, _beatOffset;
     private bool _bpmLocked;
@@ -19,6 +21,15 @@ public sealed class Track : ObservableObject
     public string Title { get => _title; set => Set(ref _title, value); }
     public string Artist { get => _artist; set => Set(ref _artist, value); }
     public string Genre { get => _genre; set => Set(ref _genre, value); }
+    /// <summary>Cor da faixa na lista ("" = sem cor).</summary>
+    public string Color { get => _color; set { if (Set(ref _color, value ?? "")) OnPropertyChanged(nameof(HasColor)); } }
+    /// <summary>Notas livres do técnico (deixa, quem entra, observações…).</summary>
+    public string Notes { get => _notes; set { if (Set(ref _notes, value ?? "")) OnPropertyChanged(nameof(HasNotes)); } }
+    /// <summary>Stack a que pertence (null = solta).</summary>
+    public string? StackId { get => _stackId; set => Set(ref _stackId, string.IsNullOrEmpty(value) ? null : value); }
+    [JsonIgnore] public TrackGroup? Group { get => _group; set => Set(ref _group, value); }
+    [JsonIgnore] public bool HasColor => !string.IsNullOrEmpty(Color);
+    [JsonIgnore] public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
 
     /// <summary>Duração total do ficheiro (s).</summary>
     public double Duration { get => _duration; set { if (Set(ref _duration, value)) OnPropertyChanged(nameof(PlayLength)); } }

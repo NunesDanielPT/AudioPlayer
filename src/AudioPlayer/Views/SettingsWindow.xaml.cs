@@ -33,6 +33,8 @@ public partial class SettingsWindow : Window
 
         MixModeBox.ItemsSource = new[] { Loc.T("ModeOrder"), Loc.T("ModeGenre"), Loc.T("ModeSimilar") };
         MixModeBox.SelectedIndex = (int)_s.MixMode;
+        EndBox.ItemsSource = new[] { Loc.T("EndStop"), Loc.T("EndNext") };
+        EndBox.SelectedIndex = (int)_s.EndAction;
 
         ShortcutList.ItemsSource = Shortcuts();
         CompanionDoc.Text = CompanionText();
@@ -118,6 +120,7 @@ public partial class SettingsWindow : Window
         else { MessageBox.Show(Loc.T("ErrLufs"), "AUDIOPLAYER"); Tabs.SelectedItem = TabLoudness; return false; }
 
         _s.MixMode = (AutoMixMode)Math.Max(0, MixModeBox.SelectedIndex);
+        _s.EndAction = (EndAction)Math.Max(0, EndBox.SelectedIndex);
         _s.MaxPeakDb = Math.Clamp(_s.MaxPeakDb, -12, 0);
         _s.OscPort = Math.Clamp(_s.OscPort, 1024, 65535);
         _s.HttpPort = Math.Clamp(_s.HttpPort, 1024, 65535);
@@ -192,8 +195,10 @@ public partial class SettingsWindow : Window
         Tuple.Create("I  /  O", Loc.T("KsTrim")),
         Tuple.Create("P", Loc.T("KsPreview")),
         Tuple.Create("T", Loc.T("KsTap")),
+        Tuple.Create("Ctrl+K", Loc.T("StackCreate")),
         Tuple.Create("Ctrl+J", Loc.T("KsJam")),
         Tuple.Create("JAM: 1-4 Q-R A-F Z-V", Loc.T("KsJamPads")),
+        Tuple.Create("JAM: Numpad 1-9", Loc.T("KsJamNumpad")),
         Tuple.Create("JAM: Tab / Esc", Loc.T("KsJamMode")),
         Tuple.Create("Ctrl+↑ / Ctrl+↓", Loc.T("KsVolume")),
         Tuple.Create("Alt+↑ / Alt+↓", Loc.T("KsMove")),
@@ -227,7 +232,7 @@ $@"OSC  →  UDP {o}   (Companion: módulo ""Generic OSC"")
   /audioplayer/track       [n]      (faixa n da playlist selecionada)
   /audioplayer/playlist    [n]
   /audioplayer/seek        [s]
-  /audioplayer/stackmode   [0-3]    (0 até ao fim, 1 loop, 2 aleatório, 3 uma e para)
+  /audioplayer/stackmode   [0-3]    (stack da faixa no ar: 0 até ao fim, 1 loop, 2 aleatório, 3 uma e para)
   /audioplayer/jam         [n]      (dispara o botão JAM n)
   /audioplayer/jamstop
 

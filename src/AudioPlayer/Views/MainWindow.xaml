@@ -14,6 +14,8 @@
         <c:NotNullVisConverter x:Key="NotNullVis"/>
         <c:DbTextConverter x:Key="DbText"/>
         <c:NotNullBoolConverter x:Key="NotNullBool"/>
+        <c:ColorBrushConverter x:Key="ColorBrush"/>
+        <c:NoColorMarkConverter x:Key="NoColorMark"/>
         <Style x:Key="DL" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Dim}"/>
             <Setter Property="Margin" Value="0,3,8,3"/>
@@ -62,6 +64,20 @@
                         </Border.Style>
                         <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
+                    <TextBlock Grid.RowSpan="3" VerticalAlignment="Bottom" FontSize="9" FontWeight="Bold" Margin="0,0,10,0" Width="34" TextAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{Binding [DeckOnAir], Source={x:Static c:Loc.I}}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Live}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Name}" Value="B">
+                                        <Setter Property="Text" Value="{Binding [DeckNext], Source={x:Static c:Loc.I}}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Grid.Column="1" Grid.Row="1" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding Artist, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Genre, Mode=OneWay}"/>
@@ -192,11 +208,11 @@
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Style="{StaticResource BigBtn}" Content="⏮" Command="{Binding PrevCmd}" ToolTip="Ctrl+←"/>
-                    <Button Style="{StaticResource BigBtn}" Content="⏯" Command="{Binding PlayPauseCmd}" ToolTip="Espaço / Space" Background="#1F5F8B"/>
-                    <Button Style="{StaticResource BigBtn}" Content="⏹" Command="{Binding StopCmd}" ToolTip="Esc"/>
-                    <Button Style="{StaticResource BigBtn}" Content="⏭" Command="{Binding NextCmd}" ToolTip="Ctrl+→ / N"/>
+                    <Button Style="{StaticResource BigBtn}" Content="⏯" Command="{Binding PlayPauseCmd}" ToolTip="Espaço / Space — GO" Background="#1E7F45"/>
+                    <Button Style="{StaticResource BigBtn}" Content="⏹" Command="{Binding StopCmd}" ToolTip="Esc" Background="#8B2A2A"/>
+                    <Button Style="{StaticResource BigBtn}" Content="⏭" Command="{Binding NextCmd}" ToolTip="Ctrl+→ / N" Background="#1F5F8B"/>
                 </StackPanel>
-                <Button Command="{Binding FadeOutCmd}" ToolTip="F" Margin="2,4,2,0">
+                <Button Command="{Binding FadeOutCmd}" ToolTip="F" Margin="2,4,2,0" Background="#8A5A12">
                     <TextBlock><Run Text="↘ "/><Run Text="{Binding [FadeOut], Source={x:Static c:Loc.I}, Mode=OneWay}"/></TextBlock>
                 </Button>
                 <DockPanel Margin="2,6,2,0">
@@ -256,12 +272,14 @@
         <!-- ================= PLAYLISTS + FAIXAS ================= -->
         <Grid Margin="10,8,10,4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="220" MinWidth="140"/>
                 <ColumnDefinition Width="6"/>
-                <ColumnDefinition/>
+                <ColumnDefinition MinWidth="400"/>
                 <ColumnDefinition Width="6"/>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="300" MinWidth="220"/>
             </Grid.ColumnDefinitions>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeWE" ToolTip="↔"/>
+            <GridSplitter Grid.Column="3" Width="6" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeWE" ToolTip="↔"/>
 
             <!-- DETALHES DA FAIXA -->
             <Border Grid.Column="4" Background="{StaticResource Panel}" CornerRadius="6" Padding="10">
@@ -277,6 +295,20 @@
                             <TextBox Text="{Binding SelectedTrack.Artist, UpdateSourceTrigger=LostFocus}"/>
                             <TextBlock Style="{StaticResource DL}" Text="{Binding [ColGenre], Source={x:Static c:Loc.I}}"/>
                             <TextBox Text="{Binding SelectedTrack.Genre, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock Style="{StaticResource DL}" Text="{Binding [NotesLbl], Source={x:Static c:Loc.I}}"/>
+                            <TextBox Text="{Binding SelectedTrack.Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     MinHeight="54" MaxHeight="160" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                            <TextBlock Style="{StaticResource DL}" Text="{Binding [ColorLbl], Source={x:Static c:Loc.I}}"/>
+                            <ItemsControl ItemsSource="{Binding TrackPalette}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Width="22" Height="22" Padding="0" Margin="1" ToolTip="{Binding}"
+                                                Background="{Binding Converter={StaticResource ColorBrush}}" Content="{Binding Converter={StaticResource NoColorMark}}"
+                                                Command="{Binding DataContext.TrackColorCmd, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <!-- BPM -->
                             <Border Background="#101216" CornerRadius="6" Padding="10" Margin="0,10,0,0">
@@ -368,9 +400,6 @@
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding [Playlists], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="2,0,0,4"/>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <TextBlock Text="{Binding [StackMode], Source={x:Static c:Loc.I}}" Foreground="{StaticResource Dim}" Margin="2,6,0,2"/>
-                    <ComboBox ItemsSource="{Binding StackModeOptions}" DisplayMemberPath="Label" SelectedValuePath="Mode"
-                              SelectedValue="{Binding SelectedPlaylist.Mode}" IsEnabled="{Binding SelectedPlaylist, Converter={StaticResource NotNullBool}}"/>
                     <StackPanel Orientation="Horizontal">
                         <Button Content="＋" Command="{Binding NewPlaylistCmd}" ToolTip="{Binding [NewPlaylist], Source={x:Static c:Loc.I}}"/>
                         <Button Content="✎" Click="RenamePlaylist_Click" ToolTip="F2"/>
@@ -383,7 +412,7 @@
                         <DataTemplate>
                             <DockPanel Margin="2,4">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Tracks.Count}" Foreground="{StaticResource Dim}"/>
-                                <TextBlock DockPanel.Dock="Left" Text="{Binding ModeIcon}" Width="22" ToolTip="{Binding Mode}"/>
+                                <TextBlock DockPanel.Dock="Left" Text="♪" Width="18" Foreground="{StaticResource Accent}"/>
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                         </DataTemplate>
@@ -434,7 +463,7 @@
                     </StackPanel>
                 </Border>
 
-                <DataGrid x:Name="TrackGrid" ItemsSource="{Binding SelectedPlaylist.Tracks}" SelectedItem="{Binding SelectedTrack}"
+                <DataGrid x:Name="TrackGrid" ItemsSource="{Binding TrackView}" SelectedItem="{Binding SelectedTrack}" DragOver="Grid_DragOver" DragLeave="Grid_DragLeave"
                           AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
                           SelectionMode="Extended" SelectionUnit="FullRow" GridLinesVisibility="Horizontal"
                           SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick"
@@ -442,8 +471,57 @@
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
                             <Setter Property="Foreground" Value="{Binding State, Converter={StaticResource StateBrush}}"/>
+                            <Setter Property="Background" Value="{Binding Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.22}"/>
+                            <Setter Property="ToolTip" Value="{Binding Notes}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNotes}" Value="False"><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </DataGrid.RowStyle>
+                    <DataGrid.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.ContainerStyle>
+                                <Style TargetType="GroupItem">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="GroupItem">
+                                                <StackPanel>
+                                                    <Border x:Name="Hdr" Margin="0,4,0,0" Padding="8,4" CornerRadius="4,4,0,0"
+                                                            Background="{Binding Name.Stack.Color, Converter={StaticResource ColorBrush}, ConverterParameter=0.35}">
+                                                        <DockPanel>
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                <ComboBox Width="190" Margin="4,0" ItemsSource="{Binding DataContext.StackModeOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                          DisplayMemberPath="Label" SelectedValuePath="Mode" SelectedValue="{Binding Name.Stack.Mode}"/>
+                                                                <Button Content="▶" Padding="8,2" Tag="{Binding Name.Stack}" Click="StackPlay_Click" Background="#1E7F45"
+                                                                        ToolTip="{Binding [StackPlay], Source={x:Static c:Loc.I}}"/>
+                                                                <Button Content="✎" Padding="8,2" Tag="{Binding Name.Stack}" Click="StackRename_Click"/>
+                                                                <Button Content="🎨" Padding="8,2" Tag="{Binding Name.Stack}" Click="StackColor_Click"/>
+                                                                <Button Content="✕" Padding="8,2" Tag="{Binding Name.Stack}" Click="StackDelete_Click"
+                                                                        ToolTip="{Binding [StackUngroup], Source={x:Static c:Loc.I}}"/>
+                                                            </StackPanel>
+                                                            <TextBlock VerticalAlignment="Center" FontWeight="Bold">
+                                                                <Run Text="{Binding Name.Stack.ModeIcon, Mode=OneWay}"/><Run Text="  STACK · "/><Run Text="{Binding Name.Stack.Name, Mode=OneWay}"/>
+                                                                <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat={}   ({0})}" FontWeight="Normal" Foreground="{StaticResource Dim}"/>
+                                                            </TextBlock>
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <Border x:Name="Body" BorderThickness="4,0,0,0" BorderBrush="{Binding Name.Stack.Color, Converter={StaticResource ColorBrush}}">
+                                                        <ItemsPresenter/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Name.IsLoose}" Value="True">
+                                                        <Setter TargetName="Hdr" Property="Visibility" Value="Collapsed"/>
+                                                        <Setter TargetName="Body" Property="BorderThickness" Value="0"/>
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </GroupStyle.ContainerStyle>
+                        </GroupStyle>
+                    </DataGrid.GroupStyle>
                     <DataGrid.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{Binding [PlayNow], Source={x:Static c:Loc.I}}" Command="{Binding PlaySelectedCmd}" InputGestureText="Enter"/>
@@ -451,6 +529,12 @@
                             <Separator/>
                             <MenuItem Header="{Binding [Analyze], Source={x:Static c:Loc.I}}" Command="{Binding AnalyzeCmd}"/>
                             <MenuItem Header="{Binding [SetGenre], Source={x:Static c:Loc.I}}" Click="SetGenre_Click"/>
+                            <MenuItem x:Name="ColorMenu" Header="{Binding [ColorLbl], Source={x:Static c:Loc.I}}" SubmenuOpened="ColorMenu_Opened"><MenuItem Header="—"/></MenuItem>
+                            <Separator/>
+                            <MenuItem Header="{Binding [StackCreate], Source={x:Static c:Loc.I}}" Command="{Binding CreateStackCmd}" InputGestureText="Ctrl+K"/>
+                            <MenuItem Header="{Binding [StackLeave], Source={x:Static c:Loc.I}}" Command="{Binding LeaveStackCmd}"/>
+                            <MenuItem x:Name="MoveToStackMenu" Header="{Binding [StackMoveTo], Source={x:Static c:Loc.I}}" SubmenuOpened="MoveToStackMenu_Opened"><MenuItem Header="—"/></MenuItem>
+                            <Separator/>
                             <MenuItem Header="{Binding [MoveUp], Source={x:Static c:Loc.I}}" Command="{Binding MoveUpCmd}" InputGestureText="Alt+↑"/>
                             <MenuItem Header="{Binding [MoveDown], Source={x:Static c:Loc.I}}" Command="{Binding MoveDownCmd}" InputGestureText="Alt+↓"/>
                             <MenuItem Header="{Binding [ShowInFolder], Source={x:Static c:Loc.I}}" Click="ShowInFolder_Click"/>
@@ -459,7 +543,16 @@
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="" Width="26" IsReadOnly="True" Binding="{Binding State, Mode=OneWay, Converter={StaticResource StateIcon}}"/>
+                        <DataGridTemplateColumn Header="" Width="30" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Rectangle DockPanel.Dock="Left" Width="5" Margin="0,1,4,1" Fill="{Binding Color, Converter={StaticResource ColorBrush}}"/>
+                                        <TextBlock Text="{Binding State, Converter={StaticResource StateIcon}}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="{Binding [ColTitle], Source={x:Static c:Loc.I}}" Width="3*" Binding="{Binding Title}"/>
                         <DataGridTextColumn Header="{Binding [ColArtist], Source={x:Static c:Loc.I}}" Width="2*" Binding="{Binding Artist}"/>
                         <DataGridTextColumn Header="{Binding [ColGenre], Source={x:Static c:Loc.I}}" Width="1.3*" Binding="{Binding Genre, UpdateSourceTrigger=LostFocus}"/>
@@ -468,6 +561,14 @@
                         <DataGridTextColumn Header="Peak" Width="60" IsReadOnly="True" Binding="{Binding PeakDb, Mode=OneWay, Converter={StaticResource Num}}"/>
                         <DataGridTextColumn Header="BPM" Width="56" IsReadOnly="True" Binding="{Binding BpmText, Mode=OneWay}"/>
                         <DataGridTextColumn Header="{Binding [ColGain], Source={x:Static c:Loc.I}}" Width="64" Binding="{Binding UserGainDb, StringFormat={}{0:+0.0;-0.0;0.0}}"/>
+                        <DataGridTemplateColumn Header="📝" Width="30" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="📝" ToolTip="{Binding Notes}" HorizontalAlignment="Center"
+                                               Visibility="{Binding HasNotes, Converter={StaticResource BoolVis}}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="" Width="30" IsReadOnly="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>

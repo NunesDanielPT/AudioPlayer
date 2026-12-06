@@ -140,6 +140,8 @@
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding [SmartMixHint], Source={x:Static c:Loc.I}}"/>
                         <CheckBox Content="{Binding [AlignBeats], Source={x:Static c:Loc.I}}" IsChecked="{Binding AlignBeats}"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding [AlignBeatsHint], Source={x:Static c:Loc.I}}"/>
+                        <TextBlock Style="{StaticResource Row}" Text="{Binding [EndActionLoose], Source={x:Static c:Loc.I}}"/>
+                        <ComboBox x:Name="EndBox" Width="320" HorizontalAlignment="Left"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding [StackModeHint], Source={x:Static c:Loc.I}}"/>
                         <TextBlock Style="{StaticResource Row}">
                             <Run Text="{Binding [FadeOutTime], Source={x:Static c:Loc.I}, Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding Value, ElementName=FoSlider, Mode=OneWay, StringFormat={}{0:0.0}}"/><Run Text=" s"/>

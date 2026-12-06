@@ -110,10 +110,12 @@ public partial class JamWindow : Window
 
     private JamPad? PadForKey(Key key)
     {
+        // Numpad 1–9 dispara sempre os botões 1–9 (e Numpad 0 o 10), seja qual for a tecla configurada
+        if (key >= Key.NumPad1 && key <= Key.NumPad9) { int n = key - Key.NumPad1; return n < Vm.Pads.Count ? Vm.Pads[n] : null; }
+        if (key == Key.NumPad0) return Vm.Pads.Count > 9 ? Vm.Pads[9] : null;
         string? ch = key switch
         {
             >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
-            >= Key.NumPad0 and <= Key.NumPad9 => ((char)('0' + (key - Key.NumPad0))).ToString(),
             >= Key.A and <= Key.Z => ((char)('A' + (key - Key.A))).ToString(),
             _ => null,
         };

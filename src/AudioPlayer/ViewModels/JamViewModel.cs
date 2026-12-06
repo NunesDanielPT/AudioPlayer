@@ -233,6 +233,13 @@ public sealed class JamViewModel : ObservableObject
     /// <summary>Faltam menos de 5 s (a contagem fica vermelha).</summary>
     public bool EndingSoon { get => _endingSoon; private set => Set(ref _endingSoon, value); }
     public int PlayingCount => _voices.Count;
+    /// <summary>Botões a tocar agora (para a lista na operação).</summary>
+    public List<JamPad> PlayingPads { get; private set; } = new();
+    private double _meterL = -90, _meterR = -90;
+    public double MeterL { get => _meterL; private set => Set(ref _meterL, value); }
+    public double MeterR { get => _meterR; private set => Set(ref _meterR, value); }
+    public string MeterLText => _meterL <= -60 ? "-∞" : _meterL.ToString("0.0");
+    public string MeterRText => _meterR <= -60 ? "-∞" : _meterR.ToString("0.0");
 
     /// <summary>Carregar no botão (rato ou tecla).</summary>
     public void Press(JamPad pad)
@@ -281,10 +288,11 @@ public sealed class JamViewModel : ObservableObject
             {
                 _voices.Remove(pad);
                 v.Dispose();
-                pad.IsPlaying = false; pad.Progress = 0; pad.Position = 0;
+                pad.IsPlaying = false; pad.Progress = 0; pad.Position = 0; pad.RemainingText = "";
                 continue;
             }
             pad.Position = v.Position;
+            pad.RemainingText = (pad.Mode == PadMode.Loop ? "↻ " : "-") + DeckView.Fmt(v.Remaining);
             pad.Progress = pad.Length > 0 ? Math.Clamp((v.Position - pad.Start) / pad.Length, 0, 1) : 0;
         }
 
@@ -305,6 +313,10 @@ public sealed class JamViewModel : ObservableObject
             EndingSoon = false;
         }
         OnPropertyChanged(nameof(PlayingCount));
+        var playing = Pads.Where(p => p.IsPlaying).ToList();
+        if (!playing.SequenceEqual(PlayingPads)) { PlayingPads = playing; OnPropertyChanged(nameof(PlayingPads)); }
+        MeterL = _main.MeterL; MeterR = _main.MeterR;
+        OnPropertyChanged(nameof(MeterLText)); OnPropertyChanged(nameof(MeterRText));
 
         if (IsPreviewing)
         {
