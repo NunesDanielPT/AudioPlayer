@@ -14,6 +14,7 @@ AppPublisherURL=https://github.com/NunesDanielPT
 AppSupportURL=https://github.com/NunesDanielPT/AudioPlayer
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
+UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
 SetupIconFile=..\src\AudioPlayer\Assets\audioplayer.ico
 OutputDir=..\dist
