@@ -5,10 +5,10 @@ using AudioPlayer.Core;
 
 namespace AudioPlayer.Services;
 
-/// <summary>Verifica a última release em github.com/NunesDanielPT/AUDIOPLAYER (o ShowKit também usa estas releases).</summary>
+/// <summary>Verifica a última release em github.com/NunesDanielPT/AudioPlayer (o ShowKit também usa estas releases).</summary>
 public static class UpdateChecker
 {
-    public const string Repo = "NunesDanielPT/AUDIOPLAYER";
+    public const string Repo = "NunesDanielPT/AudioPlayer";
     public static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
 
     public static async Task<(Version version, string url)?> CheckAsync()
